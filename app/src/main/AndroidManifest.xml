@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <queries>
+        <package android:name="com.spotify.music" />
+        <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="https" /></intent>
+    </queries>
+    <application
+        android:name=".App"
+        android:label="Resumo"
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_old"
+        android:dataExtractionRules="@xml/backup"
+        android:theme="@style/AppTheme">
+        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="hoerspielmerker" android:host="zurueck" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+        <service android:name=".ListenerService" android:exported="true" android:label="Resumo"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
+            <!-- Keine einzige Benachrichtigung wird zugestellt: gebraucht wird nur der Zugriff auf die Medien-Sitzung. -->
+            <meta-data android:name="android.service.notification.disabled_filter_types" android:value="conversations|alerting|silent|ongoing" />
+        </service>
+        <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/auto" />
+        <!-- Muss für Android Auto offen sein; wer die Listen sehen darf, prüft CarService.onGetRoot. -->
+        <service android:name=".CarService" android:exported="true" android:label="Resumo" android:icon="@mipmap/ic_launcher">
+            <intent-filter><action android:name="android.media.browse.MediaBrowserService" /></intent-filter>
+        </service>
+        <!-- Gibt nur Cover heraus, nur lesend. -->
+        <provider android:name=".CoverProvider" android:authorities="de.hoerspielmerker.cover" android:exported="true" />
+        <service android:name=".NewEpisodesJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
+        <receiver android:name=".LockActions" android:exported="false" />
+        <receiver android:name=".TimerReceiver" android:exported="false" />
+    </application>
+</manifest>

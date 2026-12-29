@@ -1,0 +1,11 @@
+build/
+.gradle/
+.kotlin/
+.idea/
+local.properties
+*.apk
+# Signaturschlüssel niemals veröffentlichen
+signing/
+*.p12
+*.jks
+*.keystore
