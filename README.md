@@ -41,6 +41,10 @@ Läuft ab Android 8. Nach dem Installieren zeigt die App auf der Startseite imme
    - Als Redirect URI `http://127.0.0.1:8898/callback` eintragen und „Web API“ ankreuzen
    - Die Client ID in Resumo einfügen und auf „Verbinden“ tippen
 
+### Updates
+
+Am einfachsten mit [Obtainium](https://github.com/ImranR98/Obtainium): dort `https://github.com/IceValrock/resumo` hinzufügen, dann meldet es neue Versionen. Sonst einfach die neue APK über die alte installieren, die Hörstände bleiben.
+
 ### Android Auto
 
 Einmal freischalten, weil die App nicht aus dem Play Store kommt:
@@ -55,6 +59,10 @@ Nach einem Update war Resumo bei mir einmal aus dem Auto verschwunden. Handy neu
 ## Fehler und Ideen
 
 Gerne [hier melden](https://github.com/IceValrock/resumo/issues/new/choose). Ist ein Hobbyprojekt, kann also etwas dauern.
+
+## Mit KI gebaut
+
+Den Code hat eine KI geschrieben. Die Ideen sind von mir, und ich benutze die App selbst jeden Tag.
 
 ## Datenschutz
 
