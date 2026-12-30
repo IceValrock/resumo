@@ -30,7 +30,8 @@ object Store {
         app = c.applicationContext
         val f = File(app.filesDir, "data.json")
         file = AtomicFile(f)
-        data.value = Data()
+        // Neu installiert: noch keine Serie. Welche es sein soll, fragt die Startseite.
+        data.value = Data(series = emptyList())
         if (!f.exists()) return
         try { data.value = Core.fromJson(String(file.readFully())) }
         catch (e: Exception) {

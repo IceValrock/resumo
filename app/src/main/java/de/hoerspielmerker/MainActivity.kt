@@ -179,15 +179,19 @@ private fun Cover(model: Any?, title: String, size: Dp?, modifier: Modifier = Mo
 private fun Home(data: Data, go: (String) -> Unit) {
     val ctx = LocalContext.current
     val now by Store.now.collectAsState()
-    var access by remember { mutableStateOf(true) }
+    val login by Spotify.login.collectAsState()
+    var check by remember { mutableIntStateOf(0) } // nach der Rückkehr aus den Einstellungen neu nachsehen
+    val step = remember(check, login, data.series.isEmpty(), data.episodes) { Steps.next(ctx, data) }
+    // Solange die Einrichtung läuft und noch nichts da ist, lenkt sonst nichts ab.
+    val blank = data.series.isEmpty() && step in 1..3
     var notes by remember { mutableStateOf(NewEpisodes.allowed(ctx)) }
-    LifecycleResumeEffect(Unit) { access = hasAccess(ctx); ListenerService.instance?.show(); notes = NewEpisodes.allowed(ctx); Night.check(); LockScreen.refresh(); onPauseOrDispose { } }
+    LifecycleResumeEffect(Unit) { Spotify.refreshState(); check++; ListenerService.instance?.show(); notes = NewEpisodes.allowed(ctx); Night.check(); LockScreen.refresh(); onPauseOrDispose { } }
     val night by Night.hit.collectAsState()
     LaunchedEffect(data.series.size) { Player.fillCovers() }
     val permission = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok ->
         notes = ok; if (!ok) ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName))
     }
-    val askNotes = access && data.notifyNew && !notes && data.series.any { it.artistId != null && it.catalog.isNotEmpty() }
+    val askNotes = step == 0 && data.notifyNew && !notes && data.series.any { it.artistId != null && it.catalog.isNotEmpty() }
     val matched = now?.let { n -> Core.match(data.series, n.album, n.artist, n.track) }
     val liveKey = matched?.let { it.id + "|" + now!!.album.lowercase() }
     val open = data.episodes.values.filter { !it.done && !it.fresh }.sortedByDescending { it.at }
@@ -203,16 +207,10 @@ private fun Home(data: Data, go: (String) -> Unit) {
                 IconButton({ go("setup") }) { Icon(Icons.Default.Settings, "Einstellungen", tint = Soft) }
             }
         }
-        if (!access) item {
-            Box(Modifier.padding(horizontal = 20.dp)) { Panel {
-                Text("Noch ein Schritt", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                Text("Damit ich mir deine Stelle merken kann, brauche ich den Benachrichtigungszugriff.", color = Soft)
-                Button({ go("setup") }) { Text("Jetzt einrichten") }
-            } }
-        }
+        if (step > 0) item { Box(Modifier.padding(horizontal = 20.dp)) { StepCard(step, { Steps.later(step); check++ }, go) } }
         night?.let { h -> data.episodes[h.options.first().first]?.let { e -> item { Box(Modifier.padding(horizontal = 20.dp)) { NightCard(h, e) } } } }
         hero?.let { e -> item { Hero(e, data, now?.takeIf { e.key == liveKey }, now?.playing == true) { go("series:" + e.seriesId) } } }
-        now?.takeIf { matched == null && it.track.isNotBlank() }?.let { n ->
+        now?.takeIf { !blank && matched == null && it.track.isNotBlank() }?.let { n ->
             item {
                 Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -271,8 +269,9 @@ private fun Home(data: Data, go: (String) -> Unit) {
                 }
             }
         }
-        item { Text("Serien", Modifier.padding(horizontal = 20.dp), fontSize = 20.sp, fontWeight = FontWeight.Bold) }
-        items((data.series + null).chunked(2)) { row ->
+        if (data.series.isNotEmpty()) item { Text("Serien", Modifier.padding(horizontal = 20.dp), fontSize = 20.sp, fontWeight = FontWeight.Bold) }
+        // Ohne Serie steht die Auswahl schon in der Karte oben.
+        if (data.series.isNotEmpty()) items((data.series + null).chunked(2)) { row ->
             Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 row.forEach { s -> if (s != null) SeriesTile(s, data, Modifier.weight(1f)) { go("series:" + s.id) } else AddTile(Modifier.weight(1f)) { go("add:") } }
                 if (row.size == 1) Spacer(Modifier.weight(1f))
@@ -725,10 +724,12 @@ private fun PickSeries(edit: Series?, prefill: String, back: () -> Unit, done: (
             try { hits = Player.search(name.trim()) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { error = e.message ?: "Die Suche hat nicht geklappt." } finally { busy = false }
         }
     }
+    // Mit vorgegebenem Namen gleich suchen, das spart einen Tipp.
+    LaunchedEffect(Unit) { if (edit == null && prefill.isNotBlank()) search() }
     fun save() {
         val picks = hits.orEmpty().filter { it.id in chosen }
         val n = name.trim(); val id = edit?.id ?: ("s" + System.currentTimeMillis())
-        val words = ((edit?.keywords ?: listOf(n.lowercase())) + picks.map { it.name.lowercase() }).distinct()
+        val words = ((edit?.keywords ?: listOf(n.lowercase()) + DEFAULT_SERIES.firstOrNull { it.name.equals(n, true) }?.keywords.orEmpty()) + picks.map { it.name.lowercase() }).distinct()
         val ids = picks.joinToString(",") { it.id }.ifEmpty { null }
         val s = Series(id, edit?.name ?: n, words, ids)
         Store.update { d -> d.copy(series = if (edit == null) d.series + s else d.series.map { if (it.id == id) s else it }) }
@@ -839,13 +840,77 @@ private fun ShareScreen(link: String, data: Data, back: () -> Unit, done: (Strin
     }
 }
 
+/** Anleitung und Eingabe für die eigene Client-ID, auf der Startseite und in den Einstellungen gleich. */
+@Composable
+private fun ConnectSpotify(access: Boolean) {
+    val ctx = LocalContext.current
+    var client by rememberSaveable { mutableStateOf(Spotify.clientId) }
+    Text("Damit startet eine Folge direkt an deiner Stelle. Dafür legst du bei Spotify einmal eine eigene Client-ID an, das kostet nichts:", color = Soft)
+    Text("a) Dashboard öffnen, anmelden und „Create app“ tippen. Name und Beschreibung sind egal.\nb) Diese Adresse bei Redirect URIs eintragen:", color = Soft)
+    SelectionContainer { Text(Spotify.REDIRECT, color = Amber) }
+    Text("c) „Web API“ ankreuzen und speichern.\nd) Die Client ID kopieren und hier einfügen.", color = Soft)
+    OutlinedButton({ runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://developer.spotify.com/dashboard"))) }.onFailure { Store.message.value = "Dafür fehlt ein Browser." } }) { Text("Dashboard öffnen") }
+    OutlinedTextField(client, { client = it.trim() }, label = { Text("Client ID") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+    Button({ Spotify.startLogin(client) }, enabled = access && client.matches(Regex("[0-9a-fA-F]{32}"))) { Text("Verbinden") }
+}
+
+/** Was zum Loslegen noch fehlt. Austauschbar für Tests. */
+object Steps {
+    var access: (android.content.Context) -> Boolean = { hasAccess(it) }
+    var battery: (android.content.Context) -> Boolean = { it.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(it.packageName) }
+    var login: () -> Boolean = { Spotify.connected }
+    private val prefs get() = Store.app.getSharedPreferences("start", android.content.Context.MODE_PRIVATE)
+    fun later(step: Int) = prefs.edit().putBoolean("spaeter$step", true).apply()
+
+    /** 1 Mitlesen, 2 Akku, 3 Spotify, 4 Serie, 5 erste Folge, 0 fertig. */
+    fun next(c: android.content.Context, d: Data): Int = when {
+        !access(c) -> 1
+        !battery(c) && !prefs.getBoolean("spaeter2", false) -> 2
+        !login() && !prefs.getBoolean("spaeter3", false) -> 3
+        d.series.isEmpty() -> 4
+        d.episodes.values.all { it.fresh } -> 5
+        else -> 0
+    }
+}
+
+/** Immer nur der nächste Schritt. Ist er erledigt, rückt der folgende von selbst nach. */
+@Composable
+private fun StepCard(step: Int, later: () -> Unit, go: (String) -> Unit) {
+    val ctx = LocalContext.current
+    fun open(i: Intent) { runCatching { ctx.startActivity(i) }.onFailure { Store.message.value = "Diese Einstellung ließ sich nicht öffnen." } }
+    fun appInfo() = open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName)))
+    Panel {
+        if (step < 5) Text("Schritt $step von 4", color = Amber, fontSize = 14.sp)
+        Text(when (step) { 1 -> "Mitlesen erlauben"; 2 -> "Akku freigeben"; 3 -> "Mit Spotify verbinden"; 4 -> "Welche Serie hörst du?"; else -> "Such dir eine Folge aus" }, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+        when (step) {
+            1 -> {
+                Text("Resumo muss sehen, was in Spotify läuft, sonst kann es sich keine Stelle merken. Android nennt das Benachrichtigungszugriff. Schalte dort Resumo ein und komm zurück.", color = Soft)
+                Button({ open(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }, Modifier.fillMaxWidth().height(52.dp)) { Text("Erlauben") }
+                Text("Schalter grau? Tippe ihn einmal an, öffne dann die App-Info und wähle oben rechts unter ⋮ „Eingeschränkte Einstellungen zulassen“.", color = Soft, fontSize = 14.sp, lineHeight = 19.sp)
+                TextButton({ appInfo() }, contentPadding = PaddingValues(0.dp)) { Text("App-Info öffnen") }
+            }
+            2 -> {
+                Text("Tippe in der App-Info auf Akku und wähle „Nicht eingeschränkt“. Sonst beendet Android die App irgendwann, und die Stelle fehlt.", color = Soft)
+                Button({ appInfo() }, Modifier.fillMaxWidth().height(52.dp)) { Text("App-Info öffnen") }
+                TextButton(later) { Text("Später", color = Soft) }
+            }
+            3 -> { ConnectSpotify(true); TextButton(later) { Text("Später", color = Soft) } }
+            4 -> {
+                Text("Tippe auf eine Serie oder such nach einer anderen. Danach siehst du alle Folgen.", color = Soft)
+                DEFAULT_SERIES.forEach { s -> OutlinedButton({ go("add:" + s.name) }, Modifier.fillMaxWidth().height(48.dp)) { Text(s.name) } }
+                Button({ go("add:") }, Modifier.fillMaxWidth().height(52.dp)) { Text("Andere Serie suchen") }
+            }
+            else -> Text("Tippe unten auf eine Serie und starte eine Folge. Ab dann merkt sich Resumo deine Stelle von selbst.", color = Soft)
+        }
+    }
+}
+
 @Composable
 private fun Setup(data: Data, back: () -> Unit) {
     val ctx = LocalContext.current
     var notes by remember { mutableStateOf(NewEpisodes.allowed(ctx)) }
     var access by remember { mutableStateOf(false) }; var battery by remember { mutableStateOf(false) }
     val login by Spotify.login.collectAsState()
-    var client by rememberSaveable { mutableStateOf(Spotify.clientId) }
     LifecycleResumeEffect(Unit) {
         notes = NewEpisodes.allowed(ctx); access = hasAccess(ctx); battery = ctx.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(ctx.packageName); Spotify.refreshState()
         onPauseOrDispose { }
@@ -880,13 +945,7 @@ private fun Setup(data: Data, back: () -> Unit) {
                 Text("Verbunden. Spotify verlangt alle 6 Monate eine neue Anmeldung.", color = Soft)
                 OutlinedButton({ Spotify.logout() }) { Text("Trennen") }
             } else {
-                Text("Damit startet eine Folge direkt an deiner Stelle. Lege dafür einmal eine eigene Spotify-App an:", color = Soft)
-                Text("a) Dashboard öffnen und „Create app“ tippen. Name und Beschreibung sind egal.\nb) Diese Adresse bei Redirect URIs eintragen:", color = Soft)
-                SelectionContainer { Text(Spotify.REDIRECT, color = Amber) }
-                Text("c) „Web API“ ankreuzen und speichern.\nd) Die Client ID kopieren und hier einfügen.", color = Soft)
-                OutlinedButton({ open(Intent(Intent.ACTION_VIEW, Uri.parse("https://developer.spotify.com/dashboard"))) }) { Text("Dashboard öffnen") }
-                OutlinedTextField(client, { client = it.trim() }, label = { Text("Client ID") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Button({ Spotify.startLogin(client) }, enabled = access && client.matches(Regex("[0-9a-fA-F]{32}"))) { Text("Verbinden") }
+                ConnectSpotify(access)
                 if (!access) Text("Zuerst Schritt 1 erledigen.", color = Soft)
             }
         }

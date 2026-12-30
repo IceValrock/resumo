@@ -37,6 +37,7 @@ class LiveTest {
     }
 
     @Before fun start() {
+        Store.update { it.copy(series = DEFAULT_SERIES) }
         val app = RuntimeEnvironment.getApplication()
         c = MediaSession(app, "x").controller; shadowOf(c).setPackageName(SPOTIFY)
         shadowOf(app.getSystemService(MediaSessionManager::class.java)).addController(c)

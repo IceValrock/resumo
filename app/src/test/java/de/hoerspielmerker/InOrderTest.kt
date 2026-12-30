@@ -19,7 +19,7 @@ class InOrderTest {
     private fun idle(ms: Long = 0) { t += ms; shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms)) }
     private fun story(track: String, on: Boolean = true) { InOrder.observe(NowPlaying(track, "X", "Folge 1", 100_000, null, 0, on), "s|folge 1"); idle() }
     private fun song() { InOrder.observe(NowPlaying("Lied", "Band", "Platte", 100_000, null, 0, true), null); idle() }
-    @Before fun start() { InOrder.reset(); AutoNext.reset(); Store.update { it.copy(music = emptyList()) }; InOrder.clock = { t }; InOrder.ready = { true }; InOrder.put = { tries++; last = it; if (fails-- > 0) throw ApiError(404, "kein Gerät") } }
+    @Before fun start() { Store.update { it.copy(series = DEFAULT_SERIES) }; InOrder.reset(); AutoNext.reset(); Store.update { it.copy(music = emptyList()) }; InOrder.clock = { t }; InOrder.ready = { true }; InOrder.put = { tries++; last = it; if (fails-- > 0) throw ApiError(404, "kein Gerät") } }
     @After fun stop() { InOrder.reset(); InOrder.ready = { Spotify.connected }; InOrder.clock = { System.currentTimeMillis() } }
 
     @Test fun einmalProKapitel() {

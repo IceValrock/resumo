@@ -18,7 +18,7 @@ class MusicTest {
     private val list get() = Store.data.value.music
     private fun play(track: String, pos: Long, wait: Long, on: Boolean = true, album: String = "Platte") { t += wait; MusicLog.observe(NowPlaying(track, "Band", album, 200_000, "spotify:track:$track", pos, on)); shadowOf(Looper.getMainLooper()).idle() }
 
-    @Before fun start() { Store.update { it.copy(music = emptyList()) }; MusicLog.reset(); MusicLog.clock = { t }; MusicLog.ask = { asked++; answer } }
+    @Before fun start() { Store.update { it.copy(series = DEFAULT_SERIES) }; Store.update { it.copy(music = emptyList()) }; MusicLog.reset(); MusicLog.clock = { t }; MusicLog.ask = { asked++; answer } }
     @After fun stop() { MusicLog.reset(); MusicLog.clock = { System.currentTimeMillis() }; MusicLog.art = { null } }
 
     @Test fun merktPlaylistLiedUndStelle() {

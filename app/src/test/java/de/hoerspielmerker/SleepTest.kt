@@ -48,6 +48,7 @@ class SleepTest {
     companion object { private var base = 1_800_000_000_000L }
     @org.junit.After fun echteUhr() { SleepTimer.cancel(); SleepTimer.clock = { System.currentTimeMillis() } }
     @Before fun attrappe() {
+        Store.update { it.copy(series = DEFAULT_SERIES) }
         base += 100_000_000L; val from = base; SleepTimer.clock = { from + android.os.SystemClock.uptimeMillis() }
         SleepTimer.playing = { on }; SleepTimer.play = { plays++; on = true; SleepTimer.onState(true, false) }; SleepTimer.pause = { on = false; SleepTimer.onState(false, false) }; SleepTimer.outputs = { out }
         SleepTimer.chime = { toene++ }; Store.update { it.copy(chime = true, fade = true) }

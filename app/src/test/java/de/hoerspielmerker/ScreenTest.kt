@@ -4,6 +4,8 @@ import android.graphics.Bitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import org.junit.Assert.*
+import org.junit.After
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -17,6 +19,9 @@ import java.io.File
 @Config(sdk = [35], qualifiers = "w400dp-h880dp-xhdpi", application = App::class)
 class ScreenTest {
     @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
+    private var step1 = true; private var step2 = true; private var step3 = true
+    @Before fun allesBereit() { Store.update { it.copy(series = DEFAULT_SERIES) }; Steps.access = { step1 }; Steps.battery = { step2 }; Steps.login = { step3 } }
+    @After fun echt() { Steps.access = { hasAccess(it) }; Steps.login = { Spotify.connected } }
     private fun bmp(): Bitmap { val v = rule.activity.window.decorView; return rule.runOnIdle { Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888).also { v.draw(android.graphics.Canvas(it)) } } }
     private fun shot(name: String) { rule.waitForIdle(); File("build/shots").mkdirs(); File("build/shots/$name.png").outputStream().use { bmp().compress(Bitmap.CompressFormat.PNG, 100, it) } }
 
@@ -337,5 +342,24 @@ rule.onNodeWithText("Gehört 1").performClick(); shot("heard")
         rule.setContent { RestoreDialog(Backup.Found(d, 1_767_000_000_000), { no++ }) { ok++ } }; rule.waitForIdle()
         rule.onNodeWithText("1 angefangene und 1 gehörte", substring = true).assertExists(); rule.onNodeWithText("Abbrechen").performClick(); rule.onNodeWithText("Wiederherstellen").performClick()
         assertEquals(1 to 1, ok to no)
+    }
+
+    @Test @Config(sdk = [35], qualifiers = "w384dp-h832dp-xhdpi", fontScale = 1.15f) fun ersteSchritte() {
+        step1 = false; step2 = false; step3 = false
+        Store.init(rule.activity); assertTrue("frisch installiert ist leer", Store.data.value.series.isEmpty())
+        Store.now.value = NowPlaying("Lied", "Band", "Platte", 200_000, null, 5_000, true)
+        val seen = ArrayList<String>(); Player.search = { seen.add(it); listOf(Candidate("a1", "Die drei ???", null, "Folge 1")) }
+        fun wieder() { rule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.STARTED); rule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED); rule.waitForIdle() }
+        rule.setContent { AppUi() }; rule.waitForIdle()
+        rule.onNodeWithText("Schritt 1 von 4").assertExists(); rule.onNodeWithText("Serie hinzufügen").assertDoesNotExist(); rule.onNodeWithText("In Spotify", substring = true).assertDoesNotExist(); shot("start1")
+        step1 = true; wieder(); rule.onNodeWithText("Akku freigeben").assertExists(); shot("start2")
+        rule.onNodeWithText("Später").performClick(); rule.waitForIdle(); rule.onNodeWithText("Mit Spotify verbinden").assertExists(); shot("start3")
+        step3 = true; wieder(); rule.onNodeWithText("Welche Serie hörst du?").assertExists(); shot("start4")
+        rule.onNodeWithText("Die drei ???").performClick(); rule.waitForIdle(); assertEquals("sucht von selbst", listOf("Die drei ???"), seen)
+        rule.onNodeWithText("z. B. Folge 1").performClick(); rule.onNodeWithText("Hinzufügen").performClick(); rule.waitForIdle()
+        assertTrue("drei fragezeichen" in Store.data.value.series.single().keywords)
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }; rule.waitForIdle(); rule.onNodeWithText("Such dir eine Folge aus").assertExists(); shot("start5")
+        val id = Store.data.value.series.single().id; val e = Episode(id, "Folge 1", "x", "Teil 1", null, 5, 9, 9)
+        Store.update { it.copy(episodes = mapOf(e.key to e)) }; rule.waitForIdle(); rule.onNodeWithText("Such dir eine Folge aus").assertDoesNotExist()
     }
 }

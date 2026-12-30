@@ -31,7 +31,7 @@ Die Serien und Cover auf den Bildern sind ausgedacht.
 
 ## Installieren
 
-Läuft ab Android 8.
+Läuft ab Android 8. Nach dem Installieren zeigt die App auf der Startseite immer den nächsten Schritt, hier steht alles noch mal ausführlich.
 
 1. APK unter „Releases“ herunterladen und öffnen. Android fragt, ob das erlaubt ist, und Play Protect meckert eventuell, weil die App nicht aus dem Play Store kommt.
 2. In den Einstellungen der App den Benachrichtigungszugriff erlauben. Darüber sieht sie, was in Spotify läuft. Ist der Schalter grau: App-Info öffnen, oben rechts ⋮, „Eingeschränkte Einstellungen zulassen“.
