@@ -54,7 +54,7 @@ Nach einem Update war Resumo bei mir einmal aus dem Auto verschwunden. Handy neu
 
 ## Fehler und Ideen
 
-Gerne [hier melden](https://github.com/IceValrock/resumo-hoerspiele/issues/new/choose). Ist ein Hobbyprojekt, kann also etwas dauern.
+Gerne [hier melden](https://github.com/IceValrock/resumo/issues/new/choose). Ist ein Hobbyprojekt, kann also etwas dauern.
 
 ## Datenschutz
 
