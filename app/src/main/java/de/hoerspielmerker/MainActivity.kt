@@ -331,10 +331,7 @@ private fun Hero(e: Episode, data: Data, live: NowPlaying?, anything: Boolean, o
             LinearProgressIndicator({ (e.trackNo - 1 + part) / e.totalTracks }, Modifier.fillMaxWidth(), trackColor = Track, drawStopIndicator = {})
             Spacer(Modifier.height(8.dp))
         }
-        if (live == null) Column(Modifier.fillMaxWidth()) {
-            Text(where(e), color = Soft, fontSize = 14.sp)
-            Text("Zuletzt gehört: " + ago(e.at), color = Soft, fontSize = 14.sp)
-        }
+        if (live == null) Text(where(e), Modifier.fillMaxWidth(), color = Soft, fontSize = 14.sp, textAlign = TextAlign.Center)
         Spacer(Modifier.height(if (live != null) 6.dp else 14.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             // Läuft die Folge, sitzt der Knopf in der Mitte der Steuerung.
@@ -498,7 +495,6 @@ private fun EpisodeHead(e: Episode, data: Data, size: Dp) {
         Column(Modifier.weight(1f)) {
             EpisodeTitle(e.album)
             Text(where(e), color = Soft, fontSize = 14.sp)
-            Text(ago(e.at), color = Soft, fontSize = 14.sp)
         }
     }
 }
