@@ -1,18 +1,10 @@
-# Resumo – Hörspiele weiterhören
+# Resumo
 
-**Schnell zwischen Musik und Hörspielen auf Spotify wechseln, ohne deine Stelle zu verlieren.**
+Schnell zwischen Musik und Hörspielen auf Spotify wechseln, ohne die Stelle zu verlieren.
 
-Viele Hörspiele liegen bei Spotify als normale Musikalben. Hörst du zwischendurch Musik, ist deine Stelle weg. Resumo merkt sie sich:
+Hörspiele sind bei Spotify meistens ganz normale Alben. Macht man zwischendurch Musik an, muss man hinterher suchen, bei welcher Folge und welchem Kapitel man war. Das hat mich genervt, deshalb gibt es diese App. Sie merkt sich die Stelle, und bei der Musik auch gleich die Playlist und das Lied.
 
-1. Du hörst ein Hörspiel.
-2. Du wechselst zur Musik.
-3. Ein Tipp, und das Hörspiel läuft genau dort weiter. Zurück zur Musik geht es genauso.
-
-Funktioniert am Handy und in Android Auto, zum Beispiel mit Die drei ???, John Sinclair, Sherlock Holmes und Professor van Dusen, sofern die Folgen bei Spotify als Album liegen.
-
-**Gut zu wissen:** Du brauchst Spotify Premium. Außerdem verbindest du die App einmal mit Spotify, dafür legst du dort eine eigene Kennung (Client-ID) an. Das kostet nichts extra, [die Anleitung steht unten](#installieren). Resumo spielt nichts selbst ab und lädt nichts herunter, der Ton kommt immer aus der Spotify-App.
-
-*English: Android app that remembers your position in audio dramas on Spotify, so you can switch to music and back without losing your place. The app is in German only.*
+Ich höre damit Die drei ???, John Sinclair, Sherlock Holmes und van Dusen. Andere Serien kann man selbst hinzufügen. Abgespielt wird alles in der Spotify-App, Resumo steuert sie nur. Man braucht Spotify Premium.
 
 <p>
 <img src="bilder/start.png" width="24%" alt="Startseite mit der laufenden Folge">
@@ -21,61 +13,52 @@ Funktioniert am Handy und in Android Auto, zum Beispiel mit Die drei ???, John S
 <img src="bilder/musik.png" width="24%" alt="Reiter Musik">
 </p>
 
-Serien, Titel und Cover auf den Bildern sind erfunden.
+Die Serien und Cover auf den Bildern sind ausgedacht.
 
-## Was sie kann
+*Android app that remembers where you stopped in audio dramas on Spotify, so you can play music in between. German only.*
 
-**Weiterhören**
-- **Hörspiele:** merkt sich Kapitel und Position jeder Folge von selbst.
-- **Musik:** merkt sich die letzten 20 Playlists und Alben mit Lied, Stelle und Zufallswiedergabe.
-- **Nächste Folge:** startet auf Wunsch von selbst, wenn eine Folge zu Ende ist.
-- **Immer der Reihe nach:** Die Zufallswiedergabe wird bei Hörspielen ausgeschaltet und bei Musik wieder hergestellt.
+## Was sonst noch drin ist
 
-**Überblick**
-- **Serien:** alle Folgen sortiert, getrennt nach Reihen und Specials.
-- **Gehört:** Folgen abhaken und später einen neuen Durchlauf starten.
-- **Neue Folgen:** sieht auf Wunsch einmal am Tag nach und gibt Bescheid.
-
-**Zum Einschlafen**
-- **Sleeptimer:** nach Minuten oder am Ende der Folge. In der leisen letzten Minute verlängert Pause am Kopfhörer oder Schütteln um 10 Minuten, ein leiser Ton bestätigt es.
-- **Eingeschlafen?** Morgens schlägt die App die Stelle vor, an der du zuletzt sicher wach warst.
-
-**Unterwegs und sonst**
-- **Android Auto:** Hörspiele und Musik auswählen und mit einem Tipp dazwischen wechseln. Das ist noch neu.
-- **Sperrbildschirm:** laufende Folge, Restzeit des Timers und Knöpfe.
-- **Sichern und Wiederherstellen:** alle Hörstände und Einstellungen als Datei, etwa für ein neues Handy.
-
-## Was du brauchst
-
-- Android 8 oder neuer
-- die Spotify-App mit **Premium**
-- eine eigene, kostenlose Client-ID aus dem [Spotify-Dashboard](https://developer.spotify.com/dashboard)
-
-Die Client-ID legst du einmal selbst an. Eine gemeinsame für alle ist nicht eingebaut.
+- Alle Folgen einer Serie als Liste, gehörte kann man abhaken
+- Wenn eine Folge zu Ende ist, kommt die nächste (abschaltbar)
+- Sleeptimer. Kurz vor Schluss wird es leiser, dann reicht Pause am Kopfhörer oder Schütteln für 10 Minuten mehr
+- Wer eingeschlafen ist, bekommt morgens die Stelle vorgeschlagen, an der er zuletzt noch wach war
+- Android Auto, mit einem Knopf zum Wechseln zwischen Hörspiel und Musik
+- Anzeige auf dem Sperrbildschirm
+- Bescheid bei neuen Folgen
+- Shuffle geht bei Hörspielen aus und bei Musik wieder an
+- Hörstände als Datei sichern, zum Beispiel fürs nächste Handy
 
 ## Installieren
 
-1. Lade die APK unter „Releases“ herunter und öffne sie. Android fragt beim ersten Mal, ob du Apps aus dieser Quelle erlaubst. Play Protect kann warnen, weil die App nicht aus dem Play Store kommt.
-2. Öffne die Einstellungen in der App und erlaube den **Benachrichtigungszugriff**. Ist der Schalter grau: App-Info öffnen, oben rechts ⋮, „Eingeschränkte Einstellungen zulassen“.
-3. Stelle in der App-Info den Akku auf **Nicht eingeschränkt**.
-4. Tippe im Spotify-Dashboard auf „Create app“, trage als Redirect URI `http://127.0.0.1:8898/callback` ein und kreuze „Web API“ an. Füge die Client ID in der App ein und tippe auf „Verbinden“.
+Läuft ab Android 8.
+
+1. APK unter „Releases“ herunterladen und öffnen. Android fragt, ob das erlaubt ist, und Play Protect meckert eventuell, weil die App nicht aus dem Play Store kommt.
+2. In den Einstellungen der App den Benachrichtigungszugriff erlauben. Darüber sieht sie, was in Spotify läuft. Ist der Schalter grau: App-Info öffnen, oben rechts ⋮, „Eingeschränkte Einstellungen zulassen“.
+3. In der App-Info den Akku auf „Nicht eingeschränkt“ stellen, sonst beendet Android die App irgendwann.
+4. Mit Spotify verbinden. Dafür braucht jeder eine eigene Client-ID, die kostet nichts:
+   - Im [Spotify-Dashboard](https://developer.spotify.com/dashboard) anmelden und auf „Create app“ tippen
+   - Als Redirect URI `http://127.0.0.1:8898/callback` eintragen und „Web API“ ankreuzen
+   - Die Client ID in Resumo einfügen und auf „Verbinden“ tippen
 
 ### Android Auto
 
-1. Handy-Einstellungen öffnen und nach „Android Auto“ suchen.
-2. Ganz unten zehnmal auf die Version tippen und bestätigen.
-3. Oben rechts auf ⋮, dann Entwicklereinstellungen.
-4. „Unbekannte Quellen“ einschalten und das Handy neu verbinden.
+Einmal freischalten, weil die App nicht aus dem Play Store kommt:
 
-**Resumo fehlt im Auto?** Starte das Handy einmal neu, vor allem nach einem Update der App. Prüfe sonst in den Android-Auto-Einstellungen unter „Launcher anpassen“, ob Resumo angehakt ist.
+1. In den Handy-Einstellungen nach „Android Auto“ suchen.
+2. Ganz unten zehnmal auf die Version tippen.
+3. Oben rechts auf ⋮, dann Entwicklereinstellungen, dort „Unbekannte Quellen“ einschalten.
+4. Handy neu mit dem Auto verbinden.
 
-## Fehler gefunden?
+Nach einem Update war Resumo bei mir einmal aus dem Auto verschwunden. Handy neu starten hat geholfen. Sonst unter „Launcher anpassen“ nachsehen, ob der Haken gesetzt ist.
 
-[Melde ihn hier](https://github.com/IceValrock/resumo-hoerspiele/issues/new/choose), das Formular fragt nach allem Nötigen. Dafür brauchst du ein GitHub-Konto. Ideen sind dort auch willkommen. Das ist ein Hobbyprojekt, eine Antwort kann also dauern.
+## Fehler und Ideen
+
+Gerne [hier melden](https://github.com/IceValrock/resumo-hoerspiele/issues/new/choose). Ist ein Hobbyprojekt, kann also etwas dauern.
 
 ## Datenschutz
 
-Keine Werbung, keine Statistik, kein eigener Server. Die App spricht nur mit Spotify. Über den Benachrichtigungszugriff liest sie, was in Spotify läuft, keine Nachrichten. Deine Hörstände liegen auf dem Handy und, falls eingeschaltet, in der Android-Sicherung deines Google-Kontos. Die Spotify-Anmeldung ist davon ausgenommen.
+Keine Werbung, keine Statistik, kein eigener Server. Die App redet nur mit Spotify. Deine Hörstände liegen auf dem Handy und, falls eingeschaltet, in der Google-Sicherung. Die Spotify-Anmeldung wird nicht mitgesichert.
 
 ## Selbst bauen
 

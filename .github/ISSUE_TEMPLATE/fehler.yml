@@ -1,24 +1,24 @@
 name: Fehler melden
-description: Etwas in Resumo funktioniert nicht richtig.
+description: Etwas geht nicht.
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        Danke fürs Melden! Bitte prüfe kurz, ob du die neueste Version hast.
-        **Alles hier ist öffentlich.** Bitte keine Client-ID, keine Passwörter und keine Sicherungsdatei anhängen und auf Screenshots nichts Privates zeigen.
+        Schau bitte kurz, ob du die neueste Version hast.
+        Alles hier ist öffentlich, also keine Client-ID und keine Sicherungsdatei posten.
   - type: textarea
     id: problem
     attributes:
       label: Was ist passiert?
-      description: Und was hättest du stattdessen erwartet?
+      description: Und was hätte passieren sollen?
     validations:
       required: true
   - type: textarea
     id: schritte
     attributes:
       label: Wie kommt man dahin?
-      description: Schritt für Schritt, soweit du es noch weißt.
+      description: Soweit du es noch weißt.
       placeholder: |
         1. Musik in Spotify gestartet
         2. In Resumo auf „Weiterhören“ getippt
@@ -60,9 +60,9 @@ body:
     id: folge
     attributes:
       label: Serie und Folge
-      description: Nur falls es um eine bestimmte Folge geht. Ein Link aus Spotify hilft am meisten.
+      description: Falls es um eine bestimmte geht, am besten mit Spotify-Link.
   - type: textarea
     id: bilder
     attributes:
       label: Screenshots
-      description: Falls vorhanden, einfach hier hineinziehen.
+      description: Falls du welche hast.
