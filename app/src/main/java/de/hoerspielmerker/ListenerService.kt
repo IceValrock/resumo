@@ -151,6 +151,7 @@ class ListenerService : NotificationListenerService() {
         val key = series?.let { it.id + "|" + n.album.lowercase() }
         // Vor dem Timer: Ist der schon abgelaufen, weiß niemand mehr, dass am Folgenende Schluss sein soll.
         AutoNext.observe(n, key)
+        InOrder.observe(n, key)
         if (n.playing) SleepTimer.onPlaying(key)
         val before = key?.let { Store.data.value.episodes[it]?.track }
         Store.update { Core.record(it, n, System.currentTimeMillis(), Store.guard, Player.step) }

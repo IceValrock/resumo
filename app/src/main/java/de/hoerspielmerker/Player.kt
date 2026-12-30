@@ -91,7 +91,7 @@ object Player {
     fun music(m: Music) = run {
         own()
         ListenerService.instance?.remember()
-        MusicLog.starting(m)
+        MusicLog.starting(m); InOrder.music()
         val svc = ListenerService.instance; val cur = svc?.current()
         if (cur != null && cur.track == m.track && cur.artist == m.artist) { svc.controller?.transportControls?.play(); svc.expect(true); return@run }
         if (Spotify.connected) try {
@@ -144,7 +144,8 @@ object Player {
         if (album != null) { body.put("context_uri", album); if (track != null) body.put("offset", JSONObject().put("uri", track)) else if (no > 0) body.put("offset", JSONObject().put("position", no - 1)) }
         else body.put("uris", org.json.JSONArray(listOf(track)))
         val dev = device()
-        // Zufallswiedergabe würde Kapitel durcheinanderbringen.
+        // Zufallswiedergabe würde Kapitel durcheinanderbringen. Klappt es hier nicht, holt InOrder es nach, sobald das Hörspiel läuft.
+        InOrder.music()
         runCatching { Spotify.call("PUT", "/me/player/shuffle?state=$shuffle&device_id=$dev") }
         SleepTimer.own()
         Spotify.call("PUT", "/me/player/play?device_id=$dev", body)
