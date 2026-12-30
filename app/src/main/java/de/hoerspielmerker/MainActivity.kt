@@ -955,5 +955,35 @@ private fun Options(data: Data, ctx: android.content.Context, notes: Boolean, se
                 listOf(0, 10, 30, 60).forEach { s -> FilterChip(data.rewindSec == s, { Store.update { it.copy(rewindSec = s) } }, { Text(if (s == 0) "Aus" else "$s s") }) }
             }
         }
+        BackupPanel()
     }
+}
+
+@Composable
+private fun BackupPanel() {
+    var found by remember { mutableStateOf<Backup.Found?>(null) }
+    fun work(fail: String, f: suspend () -> Unit) { Store.scope.launch { try { f() } catch (e: BackupError) { Store.message.value = e.message } catch (e: Exception) { Store.message.value = fail } } }
+    val save = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")) { u ->
+        if (u != null) work("Sichern hat nicht geklappt.") { Backup.save(u); Store.message.value = "Sicherung gespeichert." }
+    }
+    val load = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { u ->
+        if (u != null) work("Die Datei ließ sich nicht lesen.") { found = Backup.load(u) }
+    }
+    fun start(f: () -> Unit) { runCatching(f).onFailure { Store.message.value = "Auf diesem Gerät fehlt eine Dateiauswahl." } }
+    Panel {
+        Text("Sichern und Wiederherstellen", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+        Text("Speichert Serien, Hörstände, Musik und Einstellungen in einer Datei. Die Spotify-Anmeldung ist nicht dabei.", color = Soft, fontSize = 14.sp, lineHeight = 19.sp)
+        Button({ start { save.launch("Resumo-Sicherung-${java.time.LocalDate.now()}.json") } }, Modifier.fillMaxWidth().height(48.dp)) { Text("Jetzt sichern") }
+        OutlinedButton({ start { load.launch(arrayOf("*/*")) } }, Modifier.fillMaxWidth().height(48.dp)) { Text("Wiederherstellen") }
+    }
+    found?.let { f -> RestoreDialog(f, { found = null }) { found = null; Backup.restore(f) } }
+}
+
+@Composable
+internal fun RestoreDialog(f: Backup.Found, close: () -> Unit, ok: () -> Unit) {
+    val e = f.data.episodes.values; val open = e.count { !it.done && !it.fresh }; val done = e.count { it.done }
+    val day = if (f.at > 0) "vom " + java.time.Instant.ofEpochMilli(f.at).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy, HH:mm")) + " Uhr" else "ohne Datum"
+    AlertDialog(close, title = { Text("Sicherung wiederherstellen?") },
+        text = { Text("Sicherung $day\n${f.data.series.size} Serien, $open angefangene und $done gehörte Folgen.\n\nSie ersetzt alles, was gerade in der App steht.") },
+        confirmButton = { TextButton(ok) { Text("Wiederherstellen") } }, dismissButton = { TextButton(close) { Text("Abbrechen") } })
 }

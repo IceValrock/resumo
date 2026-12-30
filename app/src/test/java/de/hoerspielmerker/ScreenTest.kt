@@ -191,6 +191,7 @@ rule.onNodeWithText("Gehört 1").performClick(); shot("heard")
         rule.waitForIdle(); rule.onNodeWithText("Ab dort hören").assertExists(); shot("morgen")
         rule.onNodeWithContentDescription("Ausblenden").performClick(); rule.waitForIdle(); rule.onNodeWithText("Ab dort hören").assertDoesNotExist()
         rule.onNodeWithContentDescription("Einstellungen").performClick(); rule.onNodeWithText("Morgens nachfragen").performScrollTo().performClick(); rule.waitForIdle(); shot("schlaf")
+        rule.onNodeWithText("Wiederherstellen").performScrollTo().assertHasClickAction(); rule.onNodeWithText("Jetzt sichern").assertExists(); shot("sichern")
         assertFalse(Store.data.value.sleepAsk)
     }
 
@@ -328,5 +329,13 @@ rule.onNodeWithText("Gehört 1").performClick(); shot("heard")
         rule.setContent { AppUi() }; pic("start"); rule.onNodeWithTag("home").performScrollToNode(hasText("Serie hinzufügen")); pic("serien")
         rule.onNodeWithText("Musik").performClick(); pic("musik"); openSeries.value = "a"; rule.waitForIdle(); rule.onNodeWithText("Neu 5").performClick(); pic("folgen")
         rule.onNodeWithText("Offen 1").performClick(); pic("offen")
+    }
+
+    @Test fun rueckfrageVorDemWiederherstellen() {
+        var ok = 0; var no = 0; val s = DEFAULT_SERIES.first().id
+        val d = Data(episodes = listOf(Episode(s, "Folge 1", "X", "Teil 1", null, 9, 99, 1), Episode(s, "Folge 2", "X", "Teil 1", null, 9, 99, 1, done = true)).associateBy { it.key })
+        rule.setContent { RestoreDialog(Backup.Found(d, 1_767_000_000_000), { no++ }) { ok++ } }; rule.waitForIdle()
+        rule.onNodeWithText("1 angefangene und 1 gehörte", substring = true).assertExists(); rule.onNodeWithText("Abbrechen").performClick(); rule.onNodeWithText("Wiederherstellen").performClick()
+        assertEquals(1 to 1, ok to no)
     }
 }
