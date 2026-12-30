@@ -90,6 +90,7 @@ object Player {
     /** Musik dort weiter, wo sie unterbrochen wurde: dieselbe Playlist, dasselbe Lied, dieselbe Stelle. */
     fun music(m: Music) = run {
         own()
+        MusicLog.starting(m)
         val svc = ListenerService.instance; val cur = svc?.current()
         if (cur != null && cur.track == m.track && cur.artist == m.artist) { svc.controller?.transportControls?.play(); svc.expect(true); return@run }
         if (Spotify.connected) try {
@@ -105,6 +106,17 @@ object Player {
         val target = if (m.known) m.key else m.uri
         if (quiet) direct(target, null, 0)
         else { openSpotify(target ?: ("spotify:search:" + Uri.encode("${m.artist} ${m.track}"))); Store.message.value = "Tippe in Spotify auf Play." }
+    }
+
+    /** Zufallswiedergabe umschalten. Läuft die Musik gerade nicht, gilt es ab dem nächsten Start. */
+    fun shuffle(m: Music, on: Boolean, live: Boolean) {
+        MusicLog.setShuffle(m.key, on)
+        if (live) Store.scope.launch {
+            try {
+                if (!Spotify.connected) throw ApiError(0, "Dafür muss Spotify in den Einstellungen verbunden sein.")
+                Spotify.call("PUT", "/me/player/shuffle?state=$on")
+            } catch (e: CancellationException) { throw e } catch (e: Exception) { MusicLog.setShuffle(m.key, !on); Store.message.value = e.message ?: "Das hat nicht geklappt." }
+        }
     }
 
     /** Folge von vorn. */

@@ -34,6 +34,16 @@ object MusicLog {
 
     fun reset() { job?.cancel(); source = null; draft = null; last = null; lastAt = 0; savedAt = 0; askedAt = 0; askedFor = null; fails = 0; doubt = false; drawing = null }
 
+    private var expected: Pair<Music, Long>? = null
+
+    /** Wir starten die Playlist selbst, dann muss niemand bei Spotify nachfragen. */
+    fun starting(m: Music) { expected = if (m.known) m to clock() else null }
+
+    fun setShuffle(key: String, on: Boolean) {
+        source = source?.let { if (it.key == key) it.copy(shuffle = on) else it }
+        Store.update { d -> d.copy(music = d.music.map { if (it.key == key) it.copy(shuffle = on) else it }) }
+    }
+
     /** Ein Hörspiel läuft: Die Musik davor ist abgeschlossen. */
     fun leave() { if (last != null) { val a = askedAt; reset(); askedAt = a } }
 
@@ -47,16 +57,21 @@ object MusicLog {
         val changed = fresh || old!!.track != n.track
         val natural = old != null && old.dur > 0 && old.pos + (now - lastAt) >= old.dur - 15_000
         val paused = old?.playing == true && !n.playing
+        val own = expected?.takeIf { n.playing && it.first.track == n.track && now - it.second < 60_000 }?.first
         last = n; lastAt = now
-        val gap = now - askedAt
         if (changed && !fresh && !natural) doubt = true
+        if (own != null) {
+            expected = null; draft = null; doubt = false; fails = 0; askedAt = now; askedFor = n.track
+            source = Source(own.key, own.name, own.cover, Store.data.value.music.firstOrNull { it.key == own.key }?.shuffle ?: own.shuffle)
+        }
+        val gap = now - askedAt
         // Unbekannt: gleich, bei Misserfolg bald noch einmal, danach jede Minute. Sonst reicht es alle zehn Minuten.
         val need = n.playing && !(job?.isActive == true && gap < 20_000) && when {
             source == null -> gap > when (fails) { 0 -> 5_000; 1 -> 8_000; else -> 60_000 }
             doubt -> gap > 60_000
             else -> changed && gap > 600_000
         }
-        if (changed || paused || now - savedAt > 60_000) save(n)
+        if (own != null || changed || paused || now - savedAt > 60_000) save(n)
         else if (n.playing && draft != null) picture(draft!!)
         if (need) { askedAt = now; job?.cancel(); job = Store.scope.launch { refresh() } }
     }

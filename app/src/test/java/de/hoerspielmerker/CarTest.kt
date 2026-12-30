@@ -25,14 +25,18 @@ class CarTest {
     private val ddf = Series("ddf", "Die drei ???", listOf("die drei ???"), catalog = (1..12).map { c("Folge $it: Fall $it", "https://i.scdn.co/image/$it") })
     private val e = Episode("ddf", "Folge 5: Fall 5", "Die drei ???", "Teil 3", "spotify:track:x", 65_000, 200_000, 1_000, trackNo = 3, totalTracks = 20, cover = "https://i.scdn.co/image/5")
     private val d = Data(series = listOf(ddf, sinclair), episodes = mapOf(e.key to e))
-    private val got = ArrayList<Episode>()
+    private val got = ArrayList<Episode>(); private val tunes = ArrayList<Music>(); private var call = false
+    private val rock = Music("spotify:playlist:p", "Rock", null, "Lied", "Band", "spotify:track:l", 30_000, 5)
+    private fun lied(on: Boolean) { Store.now.value = NowPlaying("Lied", "Band", "Platte", 180_000, null, 30_000, on); idle() }
+    private fun title() = s.meta!!.getString(MediaMetadata.METADATA_KEY_TITLE)
     private lateinit var s: CarService
     private val state get() = s.state!!
     private fun idle(ms: Long = 0) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
     private fun kids(id: String) = CarTree.children(d, id)!!
 
     @Before fun start() {
-        Store.update { d }; Store.now.value = null; Store.message.value = null; CarService.start = { got.add(it) }
+        Store.update { d }; Store.now.value = null; Store.message.value = null; CarService.start = { got.add(it) }; CarService.inCall = { call }; CarService.startMusic = { tunes.add(it) }
+        RuntimeEnvironment.getApplication().getSharedPreferences("auto", 0).edit().clear().commit()
         s = Robolectric.buildService(CarService::class.java).create().get(); idle()
     }
     @After fun stop() { s.onDestroy(); Store.now.value = null; Store.message.value = null }
@@ -85,8 +89,8 @@ class CarTest {
         assertTrue(CoverProvider.allowed(java.net.URL("https://i.scdn.co/x"))); assertFalse(CoverProvider.allowed(java.net.URL("https://boese-scdn.co/x"))); assertFalse(CoverProvider.allowed(java.net.URL("http://i.scdn.co/x")))
     }
     @Test fun musikImAuto() {
-        val m = Music("spotify:playlist:p", "Rock", null, "Lied", "Band", "spotify:track:l", 30_000, 5); val tunes = ArrayList<Music>()
-        Store.update { it.copy(music = listOf(m)) }; CarService.startMusic = { tunes.add(it) }
+        val m = Music("spotify:playlist:p", "Rock", null, "Lied", "Band", "spotify:track:l", 30_000, 5)
+        Store.update { it.copy(music = listOf(m)) }
         Store.now.value = NowPlaying("Teil 3", "Die drei ???", e.album, 200_000, null, 66_000, true); idle(); assertEquals(PlaybackState.STATE_PLAYING, state.state)
         val node = CarTree.children(Store.data.value, "music")!!.single(); assertEquals("Rock", node.title)
         s.callback.onPlayFromMediaId(node.id, null); idle(); assertEquals(m, tunes.single()); assertEquals(PlaybackState.STATE_BUFFERING, state.state)
@@ -95,5 +99,32 @@ class CarTest {
         Store.now.value = NowPlaying("Zweites", "Band", "Platte", 180_000, null, 0, true); idle(); assertEquals("Zweites", s.meta!!.getString(MediaMetadata.METADATA_KEY_TITLE))
         // Zurück zum Hörspiel, die Musik ist kein Hindernis.
         s.callback.onPlayFromMediaId(CarTree.children(Store.data.value, "open")!!.single().id, null); idle(); assertEquals(e.key, got.single().key); assertEquals("Fall 5", s.meta!!.getString(MediaMetadata.METADATA_KEY_TITLE))
+    }
+
+    @Test fun nachDemAnrufGehtDieMusikWeiter() {
+        Store.update { it.copy(music = listOf(rock)) }; lied(true); assertEquals("Fall 5", title())
+        call = true; lied(false); assertEquals("Lied", title()); assertEquals(PlaybackState.STATE_PAUSED, state.state)
+        call = false; s.callback.onPlay(); idle(); assertTrue("kein Hörspiel", got.isEmpty()); lied(true); assertEquals("Lied", title())
+        // Spotify hat sich während des Anrufs beendet: dann neu starten, aber die Musik.
+        call = true; lied(false); Store.now.value = null; idle(); call = false; s.callback.onPlay(); idle(); assertTrue(got.isEmpty()); assertEquals(rock.key, tunes.single().key)
+        s.callback.onPlay(); idle(); assertEquals("doppeltes Play ändert nichts", 1, tunes.size); assertTrue(got.isEmpty())
+    }
+    @Test fun anrufWirdErstKurzNachDerPauseGemeldet() {
+        lied(true); lied(false); call = true; idle(2_000); call = false; s.callback.onPlay(); idle(); assertTrue(got.isEmpty()); assertEquals("Lied", title())
+    }
+    @Test fun selbstPausierteMusikLaesstDasHoerspielStarten() {
+        lied(true); lied(false); idle(2_000); s.callback.onPlay(); idle(); assertEquals(e.key, got.single().key)
+    }
+    @Test fun nachNeuverbindungBleibtDieMusik() {
+        Store.update { it.copy(music = listOf(rock.copy(at = 5_000))) }; s.callback.onPlayFromMediaId(CarTree.children(Store.data.value, "music")!!.single().id, null); lied(true); lied(false)
+        s.onDestroy(); s = Robolectric.buildService(CarService::class.java).create().get(); idle(); assertEquals("Lied", title())
+        // Lief danach noch ein Hörspiel, gilt wieder das.
+        s.onDestroy(); Store.updateEpisode(e.key) { it.copy(at = 9_000) }; s = Robolectric.buildService(CarService::class.java).create().get(); idle(); assertEquals("Fall 5", title())
+    }
+    @Test fun zufallsKnopfNurBeiMusik() {
+        val x = ArrayList<Boolean>(); CarService.shuffle = { m, on -> x.add(on); MusicLog.setShuffle(m.key, on) }
+        Store.update { it.copy(music = listOf(rock)) }; s.callback.onPlayFromMediaId(CarTree.children(Store.data.value, "music")!!.single().id, null); lied(true)
+        assertEquals("Zufallswiedergabe einschalten", state.customActions.single().name.toString()); s.callback.onCustomAction("shuffle", null); idle()
+        assertEquals("Zufallswiedergabe ausschalten", state.customActions.single().name.toString()); s.callback.onCustomAction("shuffle", null); assertEquals(listOf(true, false), x)
     }
 }

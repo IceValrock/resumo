@@ -69,4 +69,10 @@ class MusicTest {
         assertTrue(java.io.File(list.single().cover!!).length() > 0)
         play("B", 0, 200_000); assertNotNull("bleibt beim nächsten Lied", list.single().cover)
     }
+
+    @Test fun selbstGestartetePlaylistIstSofortBekannt() {
+        MusicLog.starting(Music("spotify:playlist:x", "Meine", null, "A", "Band", null, 0, 0, true)); play("Alt", 0, 0); play("A", 0, 3_000)
+        assertEquals("Meine", list.first().name); assertTrue(list.first().shuffle); assertEquals("nur für das alte Lied gefragt", 1, asked)
+        MusicLog.setShuffle("spotify:playlist:x", false); play("B", 0, 200_000); assertFalse(list.first().shuffle); assertEquals("B", list.first().track)
+    }
 }

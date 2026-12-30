@@ -407,9 +407,15 @@ private fun MusicScreen(data: Data, go: (String) -> Unit) {
                 Text("${top.track}, ${top.artist}", color = Soft, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(16.dp))
                 val on = live?.playing == true
-                Button({ if (on) Player.toggle() else Player.music(top) }, Modifier.fillMaxWidth().height(60.dp)) {
-                    if (!on) { Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(6.dp)) }
-                    Text(if (on) "Pause" else "Weiterhören", fontSize = 19.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Button({ if (on) Player.toggle() else Player.music(top) }, Modifier.weight(1f).height(60.dp)) {
+                        if (!on) { Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(6.dp)) }
+                        Text(if (on) "Pause" else "Weiterhören", fontSize = 19.sp)
+                    }
+                    if (top.known) FilledTonalIconToggleButton(top.shuffle, { Player.shuffle(top, it, live != null) }, Modifier.size(60.dp),
+                        colors = IconButtonDefaults.filledTonalIconToggleButtonColors(containerColor = Ink.copy(alpha = 0.1f), contentColor = Soft, checkedContainerColor = Color(0xFF3A3423), checkedContentColor = Amber)) {
+                        Icon(painterResource(if (top.shuffle) R.drawable.ui_shuffle_on else R.drawable.ui_shuffle), "Zufallswiedergabe", Modifier.size(28.dp))
+                    }
                 }
             }
         }

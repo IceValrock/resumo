@@ -134,6 +134,8 @@ class CarService : MediaBrowserService() {
         /** Austauschbar für Tests. */
         var start: (Episode) -> Unit = { e -> Player.inCar { if (e.fresh || e.done) Player.startFresh(if (e.done) Core.reset(e) else e) else Player.resume(e) } }
         var startMusic: (Music) -> Unit = { m -> Player.inCar { Player.music(m) } }
+        var shuffle: (Music, Boolean) -> Unit = { m, on -> Player.shuffle(m, on, true) }
+        var inCall: () -> Boolean = { Store.app.getSystemService(android.media.AudioManager::class.java).mode != android.media.AudioManager.MODE_NORMAL }
         private val CLIENTS = setOf("com.google.android.projection.gearhead", "com.google.android.googlequicksearchbox", "com.google.android.carassistant", "com.google.android.autosimulator", "de.hoerspielmerker")
         private const val ACTIONS = PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_PLAY_FROM_MEDIA_ID or PlaybackState.ACTION_PLAY_FROM_SEARCH
         private const val LIVE = PlaybackState.ACTION_SEEK_TO or PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS
@@ -145,6 +147,8 @@ class CarService : MediaBrowserService() {
     private var tune: Music? = null // Musik, die über unsere Liste gestartet wurde
     private var tuneWaits = false
     private var before: String? = null
+    private var ran: NowPlaying? = null // Musik, die eben noch lief
+    private val prefs get() = getSharedPreferences("auto", MODE_PRIVATE)
     internal var state: PlaybackState? = null; private set
     internal var meta: MediaMetadata? = null; private set
     private var error: String? = null
@@ -158,6 +162,10 @@ class CarService : MediaBrowserService() {
         session.setSessionActivity(PendingIntent.getActivity(this, 12, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
         session.isActive = true
         sessionToken = session.sessionToken
+        // Nach einer Unterbrechung der Verbindung bei der Musik bleiben, wenn sie zuletzt lief.
+        val d0 = Store.data.value
+        tune = d0.music.firstOrNull { it.key == prefs.getString("musik", null) }?.takeIf { it.at > (CarTree.open(d0).firstOrNull()?.at ?: 0) }
+        scope.launch { Store.now.collect { interrupted(it) } }
         scope.launch { combine(Store.data, Store.now) { d, n -> d to n }.collect { (d, n) -> show(d, n) } }
         scope.launch {
             Store.message.collect { m -> if (m != null && (waiting != null || tuneWaits)) { Store.message.value = null; fail(m) } }
@@ -196,6 +204,20 @@ class CarService : MediaBrowserService() {
     private fun live(n: NowPlaying? = Store.now.value) = n?.takeIf { tune != null && !tuneWaits || story(it) }
     private fun story(n: NowPlaying) = Core.match(Store.data.value.series, n.album, n.artist, n.track) != null
 
+    /** Unterbricht ein Anruf die Musik, gehört das nächste Play der Musik und nicht dem Hörspiel. */
+    private suspend fun interrupted(n: NowPlaying?) {
+        if (n?.playing == true) { ran = n.takeIf { !story(it) }; return }
+        val r = ran ?: return; ran = null
+        if (tune != null || waiting != null) return
+        // Spotify hält manchmal an, kurz bevor das Handy den Anruf meldet.
+        if (!inCall()) { delay(1_500); if (!inCall() || tune != null || waiting != null || Store.now.value?.playing == true) return }
+        tune = Store.data.value.music.firstOrNull { it.track == r.track } ?: Music("album|" + r.album.ifBlank { r.track }, r.album.ifBlank { r.track }, null, r.track, r.artist, r.uri, r.pos, System.currentTimeMillis())
+        tuneWaits = false; show(Store.data.value, Store.now.value)
+    }
+
+    /** Der gemerkte Stand zur laufenden Musik, mit aktuellem Lied und Zufallswiedergabe. */
+    private fun entry(m: Music, track: String? = Store.now.value?.track): Music = Store.data.value.music.let { l -> l.firstOrNull()?.takeIf { it.track == track && it.known } ?: l.firstOrNull { it.key == m.key } ?: m }
+
     private fun begin(e: Episode?) {
         if (e == null) { fail("Dazu habe ich nichts gefunden."); return }
         waiting = e; error = null; tune = null; tuneWaits = false
@@ -218,7 +240,15 @@ class CarService : MediaBrowserService() {
     }
 
     val callback = object : MediaSession.Callback() {
-        override fun onPlay() { val n = live(); if (n == null) begin(CarTree.open(Store.data.value).firstOrNull()) else if (!n.playing) Player.toggle() }
+        override fun onPlay() {
+            val n = live(); val m = tune
+            when {
+                waiting != null || tuneWaits -> {} // startet schon
+                n != null -> if (!n.playing) Player.toggle()
+                m != null -> begin(entry(m, null))
+                else -> begin(CarTree.open(Store.data.value).firstOrNull())
+            }
+        }
         // Läuft gerade Musik, geht uns das Pausieren nichts an.
         override fun onPause() { if (live()?.playing == true) Player.toggle() }
         override fun onStop() = onPause()
@@ -227,15 +257,16 @@ class CarService : MediaBrowserService() {
         override fun onSeekTo(pos: Long) { if (live() != null) Player.seekTo(pos) }
         override fun onPlayFromMediaId(id: String, x: Bundle?) { CarTree.music(Store.data.value, id)?.let { begin(it) } ?: begin(CarTree.episode(Store.data.value, id)) }
         override fun onPlayFromSearch(q: String?, x: Bundle?) = begin(CarTree.find(Store.data.value, q ?: ""))
-        override fun onCustomAction(a: String, x: Bundle?) { if (live() != null) when (a) { "back" -> Player.seekBy(-15_000); "forward" -> Player.seekBy(30_000) } }
+        override fun onCustomAction(a: String, x: Bundle?) { if (live() != null) when (a) { "back" -> Player.seekBy(-15_000); "forward" -> Player.seekBy(30_000); "shuffle" -> tune?.let { entry(it) }?.let { shuffle(it, !it.shuffle) } } }
     }
 
     private fun publish(key: Any, m: MediaMetadata.Builder) { if (key != shown) { shown = key; meta = m.build(); session.setMetadata(meta) } }
 
-    private fun publish(st: Int, pos: Long, live: Boolean) {
+    private fun publish(st: Int, pos: Long, live: Boolean, music: Music? = null) {
         val b = PlaybackState.Builder().setState(st, pos, if (st == PlaybackState.STATE_PLAYING) 1f else 0f, SystemClock.elapsedRealtime()).setActions(if (live) ACTIONS or LIVE else ACTIONS)
         error?.let { b.setErrorMessage(it) }
-        if (live) { b.addCustomAction("back", "15 Sekunden zurück", R.drawable.car_back); b.addCustomAction("forward", "30 Sekunden vor", R.drawable.car_forward) }
+        if (live && music != null) { if (music.known) b.addCustomAction("shuffle", if (music.shuffle) "Zufallswiedergabe ausschalten" else "Zufallswiedergabe einschalten", if (music.shuffle) R.drawable.ui_shuffle_on else R.drawable.ui_shuffle) }
+        else if (live) { b.addCustomAction("back", "15 Sekunden zurück", R.drawable.car_back); b.addCustomAction("forward", "30 Sekunden vor", R.drawable.car_forward) }
         state = b.build(); session.setPlaybackState(state)
     }
 
@@ -249,11 +280,13 @@ class CarService : MediaBrowserService() {
             if (now?.playing == true && story(now)) { if (!tuneWaits) tune = null }
             else if (tuneWaits && now?.playing == true && (now.track == m.track || now.track != before)) { tuneWaits = false; timeout?.cancel() }
         }
-        tune?.let { m ->
+        if (prefs.getString("musik", null) != tune?.key) prefs.edit().putString("musik", tune?.key).apply()
+        tune?.let { t ->
+            val m = entry(t, now?.track)
             val on = now?.takeIf { !tuneWaits && !story(it) }
             val title = on?.track ?: m.track; val artist = on?.artist ?: m.artist; val cover = CoverProvider.uri(m.cover); val dur = on?.dur ?: 0
             publish(listOf(title, artist, dur, cover), text(title, "$artist, ${m.name}", m.name, dur, cover, m.key))
-            publish(when { error != null -> PlaybackState.STATE_ERROR; tuneWaits -> PlaybackState.STATE_BUFFERING; on?.playing == true -> PlaybackState.STATE_PLAYING; else -> PlaybackState.STATE_PAUSED }, on?.pos ?: m.pos, on != null)
+            publish(when { error != null -> PlaybackState.STATE_ERROR; tuneWaits -> PlaybackState.STATE_BUFFERING; on?.playing == true -> PlaybackState.STATE_PLAYING; else -> PlaybackState.STATE_PAUSED }, on?.pos ?: m.pos, on != null, m)
             return
         }
         val n = live(now)
