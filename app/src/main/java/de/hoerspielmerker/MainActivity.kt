@@ -361,7 +361,7 @@ private fun Hero(e: Episode, data: Data, live: NowPlaying?, anything: Boolean, o
                 }
                 if (playing) OutlinedButton({ SleepTimer.startEpisode(e.key); choose = false }, Modifier.fillMaxWidth()) { Text("Am Ende der Folge") }
                 if (timer != null && timer?.episode == null) OutlinedButton({ SleepTimer.more(); choose = false }, Modifier.fillMaxWidth()) { Text("10 Minuten länger") }
-                if (data.fade) Text("Eine Minute vorher wird es leiser. Pause am Kopfhörer drücken oder schütteln verlängert um 10 Minuten.", color = Soft, fontSize = 14.sp)
+                if (data.fade) Text("Eine Minute vorher wird es leiser. Dann einmal Pause am Kopfhörer drücken oder schütteln: 10 Minuten mehr, es läuft von selbst weiter.", color = Soft, fontSize = 14.sp)
             }
         })
 }
@@ -925,7 +925,8 @@ private fun Options(data: Data, ctx: android.content.Context, notes: Boolean, se
         }
         Panel {
             Text("Einschlafen", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-            Toggle("Timer verlängern", "In der letzten Minute wird es leiser. Pause am Kopfhörer oder Schütteln gibt 10 Minuten mehr.", data.fade) { on -> Store.update { it.copy(fade = on) } }
+            Toggle("Timer verlängern", "In der letzten Minute wird es leiser. Dann einmal Pause am Kopfhörer drücken oder schütteln: 10 Minuten mehr, es läuft von selbst weiter.", data.fade) { on -> Store.update { it.copy(fade = on) } }
+            Toggle("Ton beim Verlängern", "Zwei leise Töne bestätigen die 10 Minuten.", data.chime) { on -> Store.update { it.copy(chime = on) }; if (on) SleepTimer.chime() }
             Toggle("Morgens nachfragen", "Zeigt die Stelle, an der du zuletzt sicher wach warst.", data.sleepAsk) { on -> Store.update { it.copy(sleepAsk = on) } }
         }
         Panel {

@@ -40,7 +40,7 @@ class SleepTest {
         d.feed(25f, 0f, 0f, 40_000); d.feed(25f, 0f, 0f, 45_000); assertEquals(1, n)
     }
 
-    private var on = true; private var plays = 0; private var out = setOf("bt")
+    private var on = true; private var plays = 0; private var toene = 0; private var out = setOf("bt")
     private val audio get() = RuntimeEnvironment.getApplication().getSystemService(AudioManager::class.java)
     private fun warte(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
     private fun left() = SleepTimer.state.value?.let { it.at - SleepTimer.clock() } ?: -1
@@ -50,6 +50,7 @@ class SleepTest {
     @Before fun attrappe() {
         base += 100_000_000L; val from = base; SleepTimer.clock = { from + android.os.SystemClock.uptimeMillis() }
         SleepTimer.playing = { on }; SleepTimer.play = { plays++; on = true; SleepTimer.onState(true, false) }; SleepTimer.pause = { on = false; SleepTimer.onState(false, false) }; SleepTimer.outputs = { out }
+        SleepTimer.chime = { toene++ }; Store.update { it.copy(chime = true, fade = true) }
         SleepTimer.cancel(); SleepTimer.play(); plays = 0; warte(5_000)
         audio.setStreamVolume(AudioManager.STREAM_MUSIC, 10, 0)
     }
@@ -59,7 +60,7 @@ class SleepTest {
     @Test fun pauseAmKopfhoererVerlaengert() {
         SleepTimer.startMinutes(2); SleepTimer.warn(); warte(100)
         assertTrue(SleepTimer.warning.value); assertEquals(6, vol())
-        headset(false); warte(1_500);        assertEquals(1, plays); assertTrue(on); assertFalse(SleepTimer.warning.value); assertEquals(10, vol()); assertTrue(left() > 9 * m)
+        headset(false); warte(1_000); assertEquals("erst der Ton", 1 to 0, toene to plays); warte(600); assertEquals(1, plays); assertTrue(on); assertFalse(SleepTimer.warning.value); assertEquals(10, vol()); assertTrue(left() > 9 * m)
     }
     @Test fun schuettelnVerlaengert() {
         SleepTimer.startMinutes(2); SleepTimer.warn(); warte(100); SleepTimer.onShake()
@@ -104,5 +105,29 @@ class SleepTest {
     @Test fun pausiertBeimLeiserwerdenBleibtStill() {
         SleepTimer.startMinutes(2); warte(60_100); on = false; SleepTimer.warn(); warte(70_000)
         assertFalse(SleepTimer.warning.value); assertEquals(0, plays); assertEquals(10, vol())
+    }
+
+    private fun knopf(p: Boolean, track: String, edge: Boolean = false) { on = p; SleepTimer.onState(p, edge, track) }
+    @Test fun schnellPauseUndPlayVerlaengertAuch() {
+        SleepTimer.startMinutes(2); SleepTimer.warn(); warte(100)
+        knopf(false, "A"); warte(400); knopf(true, "A"); warte(2_000)
+        assertEquals(1, toene); assertEquals(0, plays); assertTrue(on); assertTrue(left() > 9 * m); assertEquals(10, vol())
+    }
+    @Test fun echterKapitelwechselBleibtStumm() {
+        SleepTimer.startMinutes(2); SleepTimer.warn(); warte(100)
+        knopf(false, "A"); warte(300); knopf(true, "B"); warte(1_000); knopf(false, "B", edge = true); warte(300); knopf(true, "B"); warte(1_000)
+        assertEquals(0, toene); assertTrue(SleepTimer.warning.value); assertTrue(left() < 2 * m)
+    }
+    @Test fun jedesVerlaengernKlingtNurDasStellenNicht() {
+        SleepTimer.startMinutes(30); assertEquals(0, toene); SleepTimer.more(); assertEquals(1, toene)
+        SleepTimer.startMinutes(2); SleepTimer.warn(); warte(100); SleepTimer.onShake(); assertEquals(2, toene)
+        SleepTimer.fire(); warte(5_000); headset(true); assertEquals(3, toene); assertTrue(left() > 9 * m)
+        Store.update { it.copy(chime = false) }; SleepTimer.more(); assertEquals(3, toene)
+        assertFalse(Core.fromJson(Core.toJson(Store.data.value)).chime)
+    }
+    @Test fun tonIstLeiseUndOhneKnacken() {
+        val x = Chime.samples().map { it.toInt() }; assertTrue(x.max() in 3_000..12_000)
+        assertTrue(kotlin.math.abs(x.first()) < 50 && kotlin.math.abs(x.last()) < 50); assertTrue(x.zipWithNext { a, b -> kotlin.math.abs(a - b) }.max() < 1_600)
+        Chime.play()
     }
 }

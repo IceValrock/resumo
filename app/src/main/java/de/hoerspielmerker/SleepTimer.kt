@@ -37,11 +37,13 @@ object SleepTimer {
     private var stoppedAt = 0L
     private var ownUntil = 0L
     private var paused = false
+    private var pausedTrack: String? = null
     private var outputsBefore = emptySet<String>()
 
     // Austauschbar für Tests
     var clock: () -> Long = { System.currentTimeMillis() }
     var playing: () -> Boolean = { ListenerService.instance?.isPlaying() == true }
+    var chime: () -> Unit = { Chime.play() }
     var play: () -> Unit = { ListenerService.instance?.controller?.transportControls?.play() }
     var pause: () -> Unit = {
         val s = ListenerService.instance
@@ -73,7 +75,7 @@ object SleepTimer {
     fun startMinutes(min: Int, mark: Boolean = true) = startUntil(clock() + min * 60_000L, mark)
 
     /** Knopf „+ 10 Min“: kommt zur Restzeit dazu. In der leisen Minute zählen die 10 Minuten ab jetzt. */
-    fun more() { val at = state.value?.at ?: 0; if (warning.value || at <= clock()) extend() else startUntil(at + EXTEND * 60_000L, false) }
+    fun more() { val at = state.value?.at ?: 0; if (warning.value || at <= clock()) extend() else { startUntil(at + EXTEND * 60_000L, false); sound() } }
 
     private fun startUntil(at: Long, mark: Boolean) {
         cancel()
@@ -93,7 +95,8 @@ object SleepTimer {
     /** Beendet leise Minute, Schüttelerkennung und Wachhalten. */
     private fun calm() { job?.cancel(); job = null; check?.cancel(); check = null; warning.value = false; restoreVolume(); listen(false); wake?.let { if (it.isHeld) it.release() }; wake = null }
 
-    fun extend() { startMinutes(EXTEND, mark = false) }
+    fun extend() { startMinutes(EXTEND, mark = false); sound() }
+    private fun sound() { if (Store.data.value.chime) chime() }
 
     fun warn() {
         val at = state.value?.at ?: return
@@ -127,10 +130,12 @@ object SleepTimer {
     fun own() { ownUntil = clock() + 3_000 }
 
     /** Jede Zustandsmeldung von Spotify. Kurze Aussetzer beim Kapitelwechsel werden ausgesiebt. */
-    fun onState(isPlaying: Boolean, atEdge: Boolean) {
+    fun onState(isPlaying: Boolean, atEdge: Boolean, track: String? = null) {
         val now = clock()
         if (isPlaying) {
-            check?.cancel(); check = null
+            val short = check != null; check?.cancel(); check = null
+            // Schnell Pause und wieder Play mitten im selben Kapitel: Das war ein Mensch, kein Kapitelwechsel.
+            if (short && warning.value && now >= ownUntil && track != null && track == pausedTrack) { Night.awake(); extend(); return }
             if (!paused) return
             paused = false
             if (now < ownUntil) return
@@ -140,6 +145,7 @@ object SleepTimer {
         }
         if (paused || check != null) return
         if (now < ownUntil) { paused = true; return }
+        pausedTrack = track.takeIf { !atEdge }
         val quiet = warning.value
         val before = if (quiet) outputsBefore else outputs()
         check = Store.scope.launch {
@@ -151,7 +157,13 @@ object SleepTimer {
             if (there && !atEdge) Night.awake()
             if (!quiet || !warning.value) return@launch
             // Kopfhörer weg oder Anruf: auf keinen Fall über den Lautsprecher weiterspielen.
-            if (there && !atEdge && audio.mode == AudioManager.MODE_NORMAL) { own(); play(); extend() } else cancel()
+            if (there && !atEdge && audio.mode == AudioManager.MODE_NORMAL) {
+                // Erst der Ton in die Stille, dann geht es weiter. Solange muss das Handy wach bleiben.
+                app.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "hoerspielmerker:ton").acquire(3_000)
+                own(); extend()
+                if (Store.data.value.chime) delay(Chime.MS)
+                own(); play()
+            } else cancel()
         }
     }
 

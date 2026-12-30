@@ -21,7 +21,7 @@ Serien, Titel und Cover auf den Bildern sind erfunden.
 - **Serien:** alle Folgen sortiert, getrennt nach Reihen und Specials.
 - **Gehört-Übersicht:** Folgen abhaken und einen neuen Durchlauf starten.
 - **Neue Folgen:** auf Wunsch einmal am Tag nachsehen und Bescheid geben.
-- **Sleeptimer:** nach Minuten oder am Ende der Folge. Pause am Kopfhörer oder Schütteln verlängert um 10 Minuten.
+- **Sleeptimer:** nach Minuten oder am Ende der Folge. In der leisen letzten Minute verlängert Pause am Kopfhörer oder Schütteln um 10 Minuten, ein leiser Ton bestätigt es.
 - **Eingeschlafen?** Morgens schlägt die App die Stelle vor, an der du zuletzt sicher wach warst.
 - **Musik:** die letzten 20 Playlists und Alben, mit Lied und Stelle zum Weiterhören.
 - **Sperrbildschirm:** Folge, Restzeit und Knöpfe.

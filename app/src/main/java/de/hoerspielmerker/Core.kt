@@ -36,7 +36,7 @@ data class Music(val key: String, val name: String, val cover: String?, val trac
     val kind get() = when { ":playlist:" in key -> "Playlist"; ":artist:" in key -> "Künstler"; ":collection" in key -> "Deine Songs"; else -> "Album" }
 }
 data class Guard(val key: String, val track: String?, val pos: Long, val until: Long)
-data class Data(val series: List<Series> = DEFAULT_SERIES, val episodes: Map<String, Episode> = emptyMap(), val rewindSec: Int = 10, val pending: List<String> = emptyList(), val notifyNew: Boolean = true, val fade: Boolean = true, val sleepAsk: Boolean = true, val lockScreen: Boolean = true, val music: List<Music> = emptyList())
+data class Data(val series: List<Series> = DEFAULT_SERIES, val episodes: Map<String, Episode> = emptyMap(), val rewindSec: Int = 10, val pending: List<String> = emptyList(), val notifyNew: Boolean = true, val fade: Boolean = true, val sleepAsk: Boolean = true, val lockScreen: Boolean = true, val music: List<Music> = emptyList(), val chime: Boolean = true)
 
 val DEFAULT_SERIES = listOf(
     Series("ddf", "Die drei ???", listOf("die drei ???", "drei fragezeichen")),
@@ -253,7 +253,7 @@ object Core {
 
     // ---- Speicherformat ----
     fun toJson(d: Data): String = JSONObject().apply {
-        put("version", 1); put("rewind", d.rewindSec); put("pending", JSONArray(d.pending)); put("notifyNew", d.notifyNew); put("fade", d.fade); put("sleepAsk", d.sleepAsk); put("lockScreen", d.lockScreen)
+        put("version", 1); put("rewind", d.rewindSec); put("pending", JSONArray(d.pending)); put("notifyNew", d.notifyNew); put("fade", d.fade); put("sleepAsk", d.sleepAsk); put("lockScreen", d.lockScreen); put("chime", d.chime)
         put("music", JSONArray(d.music.map { JSONObject().put("key", it.key).put("name", it.name).putOpt("cover", it.cover).put("track", it.track).put("artist", it.artist).putOpt("uri", it.uri).put("pos", it.pos).put("at", it.at).put("shuffle", it.shuffle) }))
         put("series", JSONArray(d.series.map { s ->
             JSONObject().put("id", s.id).put("name", s.name).put("keywords", JSONArray(s.keywords)).putOpt("artistId", s.artistId).putOpt("resume", s.resume).putOpt("hint", s.hint).putOpt("group", s.group)
@@ -278,7 +278,7 @@ object Core {
             Series(s.getString("id"), s.getString("name"), s.getJSONArray("keywords").let { a -> List(a.length()) { a.getString(it) } }, s.str("artistId"),
                 s.getJSONArray("catalog").objects().map { CatalogItem(it.getString("uri"), it.getString("name"), it.str("cover"), it.getString("date")) }, s.str("resume"), s.str("hint"), s.str("group"))
         }, eps.associateBy { it.key }, o.optInt("rewind", 10), o.optJSONArray("pending")?.let { a -> List(a.length()) { a.getString(it) } } ?: emptyList(), o.optBoolean("notifyNew", true), o.optBoolean("fade", true), o.optBoolean("sleepAsk", true), o.optBoolean("lockScreen", true),
-            o.optJSONArray("music")?.objects()?.map { Music(it.getString("key"), it.getString("name"), it.str("cover"), it.getString("track"), it.getString("artist"), it.str("uri"), it.getLong("pos"), it.getLong("at"), it.optBoolean("shuffle")) } ?: emptyList())
+            o.optJSONArray("music")?.objects()?.map { Music(it.getString("key"), it.getString("name"), it.str("cover"), it.getString("track"), it.getString("artist"), it.str("uri"), it.getLong("pos"), it.getLong("at"), it.optBoolean("shuffle")) } ?: emptyList(), o.optBoolean("chime", true))
     }
 }
 

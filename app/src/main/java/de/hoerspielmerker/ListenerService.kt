@@ -38,8 +38,8 @@ class ListenerService : NotificationListenerService() {
         override fun onPlaybackStateChanged(s: PlaybackState?) {
             show(); soon()
             when (s?.state) {
-                PlaybackState.STATE_PLAYING -> SleepTimer.onState(true, false)
-                PlaybackState.STATE_PAUSED, PlaybackState.STATE_STOPPED -> SleepTimer.onState(false, atEdge(s))
+                PlaybackState.STATE_PLAYING -> SleepTimer.onState(true, false, current()?.track)
+                PlaybackState.STATE_PAUSED, PlaybackState.STATE_STOPPED -> SleepTimer.onState(false, atEdge(s), current()?.track)
             }
         }
         override fun onSessionDestroyed() { controller = null; Store.now.value = null }
