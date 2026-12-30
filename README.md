@@ -1,10 +1,18 @@
 # Resumo – Hörspiele weiterhören
 
-Hörspiele liegen bei Spotify oft als normale Musikalben. Spotify merkt sich dann nicht, wo du warst. Diese Android-App schon: Du hörst zwischendurch Musik und machst danach genau an deiner Stelle weiter.
+**Schnell zwischen Musik und Hörspielen auf Spotify wechseln, ohne deine Stelle zu verlieren.**
 
-Funktioniert zum Beispiel mit Die drei ???, John Sinclair, Sherlock Holmes und Professor van Dusen, sofern die Folgen bei Spotify als Album liegen.
+Viele Hörspiele liegen bei Spotify als normale Musikalben. Hörst du zwischendurch Musik, ist deine Stelle weg. Resumo merkt sie sich:
 
-Die App spielt nichts selbst ab und lädt nichts herunter. Der Ton kommt immer aus der Spotify-App.
+1. Du hörst ein Hörspiel.
+2. Du wechselst zur Musik.
+3. Ein Tipp, und das Hörspiel läuft genau dort weiter. Zurück zur Musik geht es genauso.
+
+Funktioniert am Handy und in Android Auto, zum Beispiel mit Die drei ???, John Sinclair, Sherlock Holmes und Professor van Dusen, sofern die Folgen bei Spotify als Album liegen.
+
+**Gut zu wissen:** Du brauchst Spotify Premium und richtest einmal einen kostenlosen Spotify-Zugang ein, [die Anleitung steht unten](#installieren). Resumo spielt nichts selbst ab und lädt nichts herunter, der Ton kommt immer aus der Spotify-App.
+
+*English: Android app that remembers your position in audio dramas on Spotify, so you can switch to music and back without losing your place. The app is in German only.*
 
 <p>
 <img src="bilder/start.png" width="24%" alt="Startseite mit der laufenden Folge">
@@ -17,17 +25,25 @@ Serien, Titel und Cover auf den Bildern sind erfunden.
 
 ## Was sie kann
 
-- **Stelle merken:** Kapitel und Position jeder Folge, automatisch.
+**Weiterhören**
+- **Hörspiele:** merkt sich Kapitel und Position jeder Folge von selbst.
+- **Musik:** merkt sich die letzten 20 Playlists und Alben mit Lied, Stelle und Zufallswiedergabe.
+- **Nächste Folge:** startet auf Wunsch von selbst, wenn eine Folge zu Ende ist.
+- **Immer der Reihe nach:** Die Zufallswiedergabe wird bei Hörspielen ausgeschaltet und bei Musik wieder hergestellt.
+
+**Überblick**
 - **Serien:** alle Folgen sortiert, getrennt nach Reihen und Specials.
-- **Gehört-Übersicht:** Folgen abhaken und einen neuen Durchlauf starten.
-- **Neue Folgen:** auf Wunsch einmal am Tag nachsehen und Bescheid geben.
+- **Gehört:** Folgen abhaken und später einen neuen Durchlauf starten.
+- **Neue Folgen:** sieht auf Wunsch einmal am Tag nach und gibt Bescheid.
+
+**Zum Einschlafen**
 - **Sleeptimer:** nach Minuten oder am Ende der Folge. In der leisen letzten Minute verlängert Pause am Kopfhörer oder Schütteln um 10 Minuten, ein leiser Ton bestätigt es.
 - **Eingeschlafen?** Morgens schlägt die App die Stelle vor, an der du zuletzt sicher wach warst.
-- **Musik:** die letzten 20 Playlists und Alben, mit Lied, Stelle und Zufallswiedergabe zum Weiterhören.
-- **Sperrbildschirm:** Folge, Restzeit und Knöpfe.
-- **Nächste Folge:** Ist eine Folge zu Ende, startet auf Wunsch die nächste ungehörte derselben Reihe.
+
+**Unterwegs und sonst**
+- **Android Auto:** Hörspiele und Musik auswählen und mit einem Tipp dazwischen wechseln. Das ist noch neu.
+- **Sperrbildschirm:** laufende Folge, Restzeit des Timers und Knöpfe.
 - **Sichern und Wiederherstellen:** alle Hörstände und Einstellungen als Datei, etwa für ein neues Handy.
-- **Android Auto:** Hörspiele und Musik auswählen, mit einem Tipp dazwischen wechseln, spulen und Kapitel springen. Das ist neu und noch wenig erprobt.
 
 ## Was du brauchst
 
@@ -50,6 +66,12 @@ Die Client-ID legst du einmal selbst an. Eine gemeinsame für alle ist nicht ein
 2. Ganz unten zehnmal auf die Version tippen und bestätigen.
 3. Oben rechts auf ⋮, dann Entwicklereinstellungen.
 4. „Unbekannte Quellen“ einschalten und das Handy neu verbinden.
+
+**Resumo fehlt im Auto?** Starte das Handy einmal neu, vor allem nach einem Update der App. Prüfe sonst in den Android-Auto-Einstellungen unter „Launcher anpassen“, ob Resumo angehakt ist.
+
+## Fehler gefunden?
+
+[Melde ihn hier](https://github.com/IceValrock/resumo-hoerspiele/issues/new/choose), das Formular fragt nach allem Nötigen. Dafür brauchst du ein GitHub-Konto. Ideen sind dort auch willkommen. Das ist ein Hobbyprojekt, eine Antwort kann also dauern.
 
 ## Datenschutz
 

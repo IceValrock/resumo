@@ -1,0 +1,11 @@
+name: Idee vorschlagen
+description: Etwas fehlt dir oder könnte besser sein.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idee
+    attributes:
+      label: Was wünschst du dir?
+      description: Am besten mit der Situation, in der es dir gefehlt hat.
+    validations:
+      required: true
