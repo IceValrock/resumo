@@ -1,9 +1,12 @@
 package de.hoerspielmerker
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.io.File
 
 /**
  * Merkt sich, welche Playlist oder welches Album zuletzt als Musik lief.
@@ -18,14 +21,18 @@ object MusicLog {
     private var lastAt = 0L
     private var savedAt = 0L
     private var askedAt = 0L
-    private var askedFor: String? = null
+    private var askedFor: String? = null // Lied der letzten gültigen Antwort
+    private var fails = 0
+    private var doubt = false // selbst weitergesprungen, vielleicht in eine andere Playlist
+    private var drawing: String? = null
     private var job: Job? = null
 
     // Austauschbar für Tests
     var clock: () -> Long = { System.currentTimeMillis() }
+    var art: () -> android.graphics.Bitmap? = { ListenerService.instance?.art() }
     var ask: suspend () -> Source? = { if (Spotify.connected && Spotify.blockedUntil("play") == null) fetch() else null }
 
-    fun reset() { job?.cancel(); source = null; draft = null; last = null; lastAt = 0; savedAt = 0; askedAt = 0; askedFor = null }
+    fun reset() { job?.cancel(); source = null; draft = null; last = null; lastAt = 0; savedAt = 0; askedAt = 0; askedFor = null; fails = 0; doubt = false; drawing = null }
 
     /** Ein Hörspiel läuft: Die Musik davor ist abgeschlossen. */
     fun leave() { if (last != null) { val a = askedAt; reset(); askedAt = a } }
@@ -36,21 +43,28 @@ object MusicLog {
         // Wer nicht spielt, zählt nur im Moment des Anhaltens; spätere Meldungen ändern nichts mehr.
         if (!n.playing && (old?.playing != true || old.track != n.track)) return
         val fresh = old == null || now - lastAt > 30 * 60_000
-        if (fresh) { source = null; draft = null; askedFor = null }
+        if (fresh) { source = null; draft = null; askedFor = null; fails = 0; doubt = false }
         val changed = fresh || old!!.track != n.track
         val natural = old != null && old.dur > 0 && old.pos + (now - lastAt) >= old.dur - 15_000
         val paused = old?.playing == true && !n.playing
         last = n; lastAt = now
         val gap = now - askedAt
-        // Neue Musik: gleich. Selbst weitergesprungen: vielleicht andere Playlist. Sonst reicht alle zehn Minuten.
-        val need = n.playing && askedFor != n.track && (fresh && gap > 20_000 || source == null && gap > 60_000 || changed && gap > if (natural) 600_000 else 120_000)
+        if (changed && !fresh && !natural) doubt = true
+        // Unbekannt: gleich, bei Misserfolg bald noch einmal, danach jede Minute. Sonst reicht es alle zehn Minuten.
+        val need = n.playing && !(job?.isActive == true && gap < 20_000) && when {
+            source == null -> gap > when (fails) { 0 -> 5_000; 1 -> 8_000; else -> 60_000 }
+            doubt -> gap > 60_000
+            else -> changed && gap > 600_000
+        }
         if (changed || paused || now - savedAt > 60_000) save(n)
-        if (need) { askedAt = now; askedFor = n.track; job?.cancel(); job = Store.scope.launch { refresh() } }
+        else if (n.playing && draft != null) picture(draft!!)
+        if (need) { askedAt = now; job?.cancel(); job = Store.scope.launch { refresh() } }
     }
 
     private suspend fun refresh() {
-        val s = try { ask() } catch (e: CancellationException) { throw e } catch (e: Exception) { null } ?: return
-        source = s
+        val s = try { ask() } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+        if (s == null) { fails++; return }
+        source = s; fails = 0; doubt = false; askedFor = last?.track
         last?.let { save(it, if (it.playing) clock() else lastAt) }
     }
 
@@ -60,7 +74,26 @@ object MusicLog {
         // Während die Playlist noch unbekannt ist, je Sitzung nur einen vorläufigen Eintrag führen.
         val drop = draft?.takeIf { it != key }
         draft = if (s == null) key else null
-        Store.update { Core.putMusic(it, Music(key, s?.name ?: n.album.ifBlank { n.track }, s?.cover, n.track, n.artist, n.uri, n.pos, savedAt, s?.shuffle ?: false), drop) }
+        val known = Store.data.value.music.firstOrNull { it.key == key }?.cover
+        Store.update { Core.putMusic(it, Music(key, s?.name ?: n.album.ifBlank { n.track }, s?.cover ?: known, n.track, n.artist, n.uri, n.pos, savedAt, s?.shuffle ?: false), drop) }
+        if (s == null) picture(key)
+    }
+
+    /** Solange die Playlist unbekannt ist, kommt das Cover vom Handy selbst. */
+    private fun picture(key: String) {
+        if (drawing == key || Store.data.value.music.firstOrNull { it.key == key }?.let { it.cover == null } != true) return
+        val b = art() ?: return
+        drawing = key
+        Store.scope.launch {
+            val f = withContext(Dispatchers.IO) { runCatching {
+                val dir = File(Store.app.filesDir, "covers").apply { mkdirs() }
+                val used = Store.data.value.music.mapNotNull { it.cover }.toSet()
+                dir.listFiles { x -> x.name.startsWith("musik-") && x.path !in used }?.forEach { it.delete() }
+                File(dir, "musik-${Integer.toHexString(key.hashCode())}.jpg").also { x -> x.outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, it) } }.path
+            }.getOrNull() }
+            if (f != null) Store.update { d -> d.copy(music = d.music.map { if (it.key == key && it.cover == null) it.copy(cover = f) else it }) }
+            drawing = null
+        }
     }
 
     /** Kurz bevor wir selbst die Musik ablösen: genaue Stelle und, falls noch unklar, die Playlist festhalten. */
@@ -70,13 +103,15 @@ object MusicLog {
         if (last == null && !n.playing) return
         if (n.playing || last?.track != n.track) lastAt = clock()
         last = n
-        if (askedFor != n.track) { askedAt = clock(); askedFor = n.track; withTimeoutOrNull(2_500) { refresh() } }
+        if (askedFor != n.track) { askedAt = clock(); withTimeoutOrNull(2_500) { refresh() } }
         save(n, if (n.playing) clock() else lastAt)
     }
 
     private suspend fun fetch(): Source? {
         val o = Spotify.call("GET", "/me/player")
         val item = o.optJSONObject("item") ?: return null
+        // Spotify hinkt beim Wechsel kurz hinterher; eine Antwort zum vorigen Lied würde die falsche Playlist zeigen.
+        if (last?.let { it.track != item.optString("name") } == true) return null
         val album = item.optJSONObject("album")
         val pic = album?.optJSONArray("images")?.objects()?.let { it.getOrNull(1) ?: it.firstOrNull() }?.str("url")
         val shuffle = o.optBoolean("shuffle_state")

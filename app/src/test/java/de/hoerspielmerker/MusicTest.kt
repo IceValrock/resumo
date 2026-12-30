@@ -19,7 +19,7 @@ class MusicTest {
     private fun play(track: String, pos: Long, wait: Long, on: Boolean = true, album: String = "Platte") { t += wait; MusicLog.observe(NowPlaying(track, "Band", album, 200_000, "spotify:track:$track", pos, on)); shadowOf(Looper.getMainLooper()).idle() }
 
     @Before fun start() { Store.update { it.copy(music = emptyList()) }; MusicLog.reset(); MusicLog.clock = { t }; MusicLog.ask = { asked++; answer } }
-    @After fun stop() { MusicLog.reset(); MusicLog.clock = { System.currentTimeMillis() } }
+    @After fun stop() { MusicLog.reset(); MusicLog.clock = { System.currentTimeMillis() }; MusicLog.art = { null } }
 
     @Test fun merktPlaylistLiedUndStelle() {
         play("A", 1_000, 0); assertEquals("Rock", list.single().name); assertTrue(list.single().shuffle)
@@ -48,5 +48,25 @@ class MusicTest {
         play("A", 1_000, 0); play("A", 9_000, 8_000, on = false); val at = list.single().at
         play("A", 9_000, 7 * 3_600_000, on = false); assertEquals(at, list.single().at); assertEquals(t - 7 * 3_600_000, at)
         play("A", 9_000, 1_000); assertEquals(t, list.single().at)
+    }
+
+    @Test fun fragtBeimSelbenLiedBaldNochEinmal() {
+        answer = null; play("A", 0, 0); assertEquals(1, asked); assertFalse(list.single().known)
+        answer = MusicLog.Source("spotify:playlist:rock", "Rock", "https://i.scdn.co/r", false)
+        play("A", 10_000, 10_000); assertEquals(2, asked); assertEquals("Rock", list.single().name); assertEquals("https://i.scdn.co/r", list.single().cover)
+    }
+    @Test fun nachKurzemHoerspielSchnellWiederBekannt() {
+        play("A", 0, 0); MusicLog.leave(); play("B", 0, 3_000, album = "Zweite"); play("B", 10_000, 10_000, album = "Zweite")
+        assertEquals(listOf("Rock"), list.map { it.name }); assertEquals("B", list.single().track)
+    }
+    @Test fun andereListeKurzNachDemFragenWirdErkannt() {
+        play("A", 0, 0); answer = MusicLog.Source("spotify:playlist:pop", "Pop", null, false)
+        play("Q", 0, 20_000); for (i in 1..5) play("Q", i * 10_000L, 10_000); assertEquals("Pop", list.first().name); assertEquals(2, asked)
+    }
+    @Test fun vorlaeufigerEintragHatDasCoverVomHandy() {
+        answer = null; MusicLog.art = { android.graphics.Bitmap.createBitmap(50, 50, android.graphics.Bitmap.Config.ARGB_8888) }
+        play("A", 0, 0); for (i in 1..40) { if (list.single().cover != null) break; Thread.sleep(50); shadowOf(Looper.getMainLooper()).idle() }
+        assertTrue(java.io.File(list.single().cover!!).length() > 0)
+        play("B", 0, 200_000); assertNotNull("bleibt beim nächsten Lied", list.single().cover)
     }
 }
