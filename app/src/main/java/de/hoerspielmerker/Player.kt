@@ -46,12 +46,12 @@ object Player {
         if (n.dur > 0 && n.pos + ms >= n.dur) next() else seekTo(n.pos + ms)
     }
 
-    fun next() { own(); if (ListenerService.instance?.current()?.let { AutoNext.skip(it) } == true) return; ListenerService.instance?.controller?.transportControls?.let { step++; it.skipToNext() } }
+    fun next() { own(); MusicLog.skipping(); if (ListenerService.instance?.current()?.let { AutoNext.skip(it) } == true) return; ListenerService.instance?.controller?.transportControls?.let { step++; it.skipToNext() } }
 
     /** Wie überall üblich: erst an den Kapitelanfang, gleich noch einmal getippt zum vorigen Kapitel. */
     fun previous() {
         val s = ListenerService.instance ?: return; val n = s.current() ?: return
-        if (n.pos > 3_000) seekTo(0) else s.controller?.transportControls?.let { own(); step--; it.skipToPrevious() }
+        if (n.pos > 3_000) seekTo(0) else s.controller?.transportControls?.let { own(); MusicLog.skipping(); step--; it.skipToPrevious() }
     }
 
     /** Weiterhören an der gemerkten oder einer früheren Stelle. */

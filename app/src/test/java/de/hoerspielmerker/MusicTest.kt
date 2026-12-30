@@ -75,4 +75,9 @@ class MusicTest {
         assertEquals("Meine", list.first().name); assertTrue(list.first().shuffle); assertEquals("nur für das alte Lied gefragt", 1, asked)
         MusicLog.setShuffle("spotify:playlist:x", false); play("B", 0, 200_000); assertFalse(list.first().shuffle); assertEquals("B", list.first().track)
     }
+
+    @Test fun eigeneKnoepfeFragenNichtNach() {
+        play("A", 0, 0); assertEquals(1, asked); t += 70_000; MusicLog.skipping(); play("B", 0, 1_000); assertEquals(1, asked); assertEquals("B", list.single().track); assertEquals("Rock", list.single().name)
+        play("C", 0, 70_000); assertEquals("in Spotify gesprungen", 2, asked)
+    }
 }

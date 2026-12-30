@@ -387,7 +387,11 @@ private fun NightCard(h: NightHit, e: Episode) {
 private fun MusicScreen(data: Data, go: (String) -> Unit) {
     val now by Store.now.collectAsState()
     val top = data.music.firstOrNull()
-    val live = now?.takeIf { Core.match(data.series, it.album, it.artist, it.track) == null && it.track == top?.track }
+    val tune = now?.takeIf { Core.match(data.series, it.album, it.artist, it.track) == null }
+    // Nach dem Weiterblättern zieht der gemerkte Eintrag erst gut eine Sekunde später nach; die Knöpfe sollen so lange stehen bleiben.
+    var seen by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(tune, top) { if (tune == null) seen = null else if (tune.track == top?.track) seen = top.key }
+    val live = tune?.takeIf { it.track == top?.track || top != null && seen == top.key }
     fun remove(m: Music) { val old = Store.data.value.music; Store.update { d -> d.copy(music = d.music.filter { it.key != m.key }) }; Store.undo.value = "Aus der Liste entfernt" to { Store.update { it.copy(music = old) } } }
     Wash(top?.cover)
     LazyColumn(Modifier.fillMaxSize().testTag("musik"), contentPadding = PaddingValues(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -404,18 +408,28 @@ private fun MusicScreen(data: Data, go: (String) -> Unit) {
                 Spacer(Modifier.height(16.dp))
                 Text(top.kind, color = Amber, fontSize = 15.sp)
                 Text(top.name, fontSize = 23.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text("${top.track}, ${top.artist}", color = Soft, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text("${live?.track ?: top.track}, ${live?.artist ?: top.artist}", color = Soft, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(16.dp))
                 val on = live?.playing == true
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Button({ if (on) Player.toggle() else Player.music(top) }, Modifier.weight(1f).height(60.dp)) {
-                        if (!on) { Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(6.dp)) }
-                        Text(if (on) "Pause" else "Weiterhören", fontSize = 19.sp)
-                    }
-                    if (top.known) FilledTonalIconToggleButton(top.shuffle, { Player.shuffle(top, it, live != null) }, Modifier.size(60.dp),
+                val mix: @Composable () -> Unit = {
+                    FilledTonalIconToggleButton(top.shuffle, { Player.shuffle(top, it, live != null) }, Modifier.size(if (live != null) 52.dp else 60.dp),
                         colors = IconButtonDefaults.filledTonalIconToggleButtonColors(containerColor = Ink.copy(alpha = 0.1f), contentColor = Soft, checkedContainerColor = Color(0xFF3A3423), checkedContentColor = Amber)) {
                         Icon(painterResource(if (top.shuffle) R.drawable.ui_shuffle_on else R.drawable.ui_shuffle), "Zufallswiedergabe", Modifier.size(28.dp))
                     }
+                }
+                if (live != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                    if (top.known) mix() else Spacer(Modifier.size(52.dp))
+                    IconButton({ Player.previous() }, Modifier.size(52.dp)) { Icon(painterResource(R.drawable.ui_previous), "Voriges Lied", Modifier.size(36.dp), tint = Ink) }
+                    Box(Modifier.size(72.dp).clip(CircleShape).background(Amber).clickable(onClickLabel = if (on) "Pause" else "Weiterhören") { if (on || live.track != top.track) Player.toggle() else Player.music(top) }, contentAlignment = Alignment.Center) {
+                        Icon(painterResource(if (on) R.drawable.ui_pause else R.drawable.car_open), if (on) "Pause" else "Weiterhören", Modifier.size(38.dp), tint = Bg)
+                    }
+                    IconButton({ Player.next() }, Modifier.size(52.dp)) { Icon(painterResource(R.drawable.ui_next), "Nächstes Lied", Modifier.size(36.dp), tint = Ink) }
+                    Spacer(Modifier.size(52.dp))
+                } else Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Button({ Player.music(top) }, Modifier.weight(1f).height(60.dp)) {
+                        Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(6.dp)); Text("Weiterhören", fontSize = 19.sp)
+                    }
+                    if (top.known) mix()
                 }
             }
         }

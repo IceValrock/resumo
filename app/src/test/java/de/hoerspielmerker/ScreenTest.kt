@@ -289,6 +289,13 @@ rule.onNodeWithText("Gehört 1").performClick(); shot("heard")
         rule.setContent { AppUi() }; rule.waitForIdle(); rule.onNodeWithText("Musik").performClick(); rule.waitForIdle()
         rule.onNodeWithText("Autofahrt").assertExists(); rule.onNodeWithText("Davor gehört").assertExists()
         rule.onNodeWithContentDescription("Zufallswiedergabe").performClick(); rule.waitForIdle(); assertTrue(Store.data.value.music.first().shuffle); shot("musik")
+        rule.onNodeWithContentDescription("Nächstes Lied").assertDoesNotExist()
+        fun lauf(l: String, on: Boolean) { rule.runOnUiThread { Store.now.value = NowPlaying(l, "Band 1", "Platte", 200_000, null, 5_000, on) }; rule.waitForIdle() }
+        lauf("Lied Eins", true); rule.onNodeWithContentDescription("Pause").assertExists(); rule.onNodeWithContentDescription("Voriges Lied").assertExists(); shot("musik-laeuft")
+        // Gleich nach dem Weiterblättern: neues Lied anzeigen, Knöpfe stehen lassen.
+        lauf("Lied Neu", true); rule.onNodeWithText("Lied Neu, Band 1").assertExists(); rule.onNodeWithContentDescription("Nächstes Lied").assertExists()
+        lauf("Lied Eins", false); rule.onNodeWithContentDescription("Weiterhören").assertExists(); rule.onNodeWithContentDescription("Nächstes Lied").assertExists()
+        rule.runOnUiThread { Store.now.value = null }; rule.waitForIdle(); rule.onNodeWithText("Weiterhören").assertExists()
         rule.onAllNodesWithContentDescription("Aus der Liste entfernen")[0].performClick(); rule.waitForIdle(); rule.onNodeWithText("Rock Klassiker").assertDoesNotExist()
         rule.onNodeWithText("Rückgängig").performClick(); rule.waitForIdle(); rule.onNodeWithText("Rock Klassiker").assertExists()
         rule.onAllNodesWithText("Hörspiele")[0].performClick(); rule.waitForIdle(); rule.onNodeWithTag("home").assertExists()

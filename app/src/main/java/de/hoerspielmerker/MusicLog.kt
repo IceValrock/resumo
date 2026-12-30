@@ -32,7 +32,7 @@ object MusicLog {
     var art: () -> android.graphics.Bitmap? = { ListenerService.instance?.art() }
     var ask: suspend () -> Source? = { if (Spotify.connected && Spotify.blockedUntil("play") == null) fetch() else null }
 
-    fun reset() { job?.cancel(); source = null; draft = null; last = null; lastAt = 0; savedAt = 0; askedAt = 0; askedFor = null; fails = 0; doubt = false; drawing = null }
+    fun reset() { job?.cancel(); source = null; draft = null; last = null; lastAt = 0; savedAt = 0; askedAt = 0; askedFor = null; fails = 0; doubt = false; drawing = null; skipUntil = 0 }
 
     private var expected: Pair<Music, Long>? = null
 
@@ -46,6 +46,10 @@ object MusicLog {
 
     /** Wir haben die Zufallswiedergabe wieder eingeschaltet; eine Antwort von vorher kann noch „aus“ sagen. */
     fun shuffled() { source?.let { setShuffle(it.key, true) } }
+
+    private var skipUntil = 0L
+    /** Mit unseren eigenen Knöpfen geblättert: bleibt dieselbe Playlist, also keine Rückfrage nötig. */
+    fun skipping() { skipUntil = clock() + 10_000 }
 
     /** Ein Hörspiel läuft: Die Musik davor ist abgeschlossen. */
     fun leave() { if (last != null) { val a = askedAt; reset(); askedAt = a } }
@@ -62,7 +66,7 @@ object MusicLog {
         val paused = old?.playing == true && !n.playing
         val own = expected?.takeIf { n.playing && it.first.track == n.track && now - it.second < 60_000 }?.first
         last = n; lastAt = now
-        if (changed && !fresh && !natural) doubt = true
+        if (changed && !fresh && !natural && now > skipUntil) doubt = true
         if (own != null) {
             expected = null; draft = null; doubt = false; fails = 0; askedAt = now; askedFor = n.track
             source = Source(own.key, own.name, own.cover, Store.data.value.music.firstOrNull { it.key == own.key }?.shuffle ?: own.shuffle)
