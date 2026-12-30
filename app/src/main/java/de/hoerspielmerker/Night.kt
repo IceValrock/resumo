@@ -92,11 +92,15 @@ object Night {
     fun observe(n: NowPlaying, e: Episode?, now: Long = System.currentTimeMillis()) {
         val last = samples.lastOrNull()
         val s = if (e != null && n.playing) Sample(now, e.key, n.track, e.uri.takeIf { e.track == n.track }, if (e.track == n.track) e.trackNo else 0, n.pos, n.dur)
-            else if (last != null && !last.end) last.copy(at = now, pos = if (n.track == last.track) n.pos else last.pos, end = true) else return
+            else if (last != null && !last.end) last.copy(at = endAt(last, n, now), pos = if (n.track == last.track) n.pos else last.pos, end = true) else return
         // Spotify springt am Schluss auf Position 0; dann zählt die letzte bekannte Stelle.
         if (Sleep.worth(last, s)) { samples = samples + s; save(now) }
         else if (last != null && last.track == s.track && last.no == 0 && s.no > 0) { samples = samples.dropLast(1) + last.copy(no = s.no, uri = s.uri); save(now) }
     }
+
+    /** Wird der Stopp erst viel später bemerkt, zählt die gehörte Zeit und nicht der Moment des Bemerkens. */
+    private fun endAt(last: Sample, n: NowPlaying, now: Long) = if (now - last.at < 6 * 60_000) now
+        else (last.at + if (n.track == last.track) (n.pos - last.pos).coerceAtLeast(0) else 0).coerceAtMost(now)
 
     /** Lebenszeichen: Knopf gedrückt, entsperrt, geschüttelt. */
     fun awake(now: Long = System.currentTimeMillis()) {

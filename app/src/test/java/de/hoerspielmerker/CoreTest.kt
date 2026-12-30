@@ -167,4 +167,13 @@ class CoreTest {
         val s = Series("x", "Test", listOf("test"), catalog = listOf("Zuerst" to "1999-05-01", "Folge 2: B" to "2020-01-01", "Aber später" to "2010", "Folge 1: A" to "2021-01-01", "Ohne Datum" to "").map { (n, d) -> CatalogItem(n, n, null, d) })
         assertEquals(listOf("Folge 1: A", "Folge 2: B", "Zuerst", "Aber später", "Ohne Datum"), Core.freshOf(Data(series = listOf(s)), s).map { it.album })
     }
+
+    @Test fun spaeteMeldungInDerPauseZaehltNichtAlsGehoert() {
+        val h = 3_600_000L; fun n(pos: Long, on: Boolean) = NowPlaying("Teil 3", "Die drei ???", "001/Test", 180_000, null, pos, on)
+        var d = Core.record(Data(), n(20_000, true), h, null); val k = d.episodes.keys.single()
+        d = Core.record(d, n(28_000, false), h + 8_000, null); assertEquals(h + 8_000, d.episodes[k]!!.at)
+        d = Core.record(d, n(28_000, false), 8 * h, null); assertEquals("sieben Stunden später", h + 8_000, d.episodes[k]!!.at); assertEquals(28_000, d.episodes[k]!!.pos)
+        d = Core.record(d, n(25_000, false), 8 * h, null); assertEquals(h + 8_000, d.episodes[k]!!.at)
+        d = Core.record(d, n(28_000, true), 8 * h + 5_000, null); assertEquals(8 * h + 5_000, d.episodes[k]!!.at)
+    }
 }

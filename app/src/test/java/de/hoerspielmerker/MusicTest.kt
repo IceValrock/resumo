@@ -43,4 +43,10 @@ class MusicTest {
         answer = MusicLog.Source("spotify:playlist:rock", "Rock", null, false); play("C", 0, 200_000); assertEquals(listOf("Rock"), list.map { it.name })
     }
     @Test fun podcastsBleibenDraussen() { MusicLog.observe(NowPlaying("P", "Q", "R", 1, "spotify:episode:x", 1, true)); assertTrue(list.isEmpty()) }
+
+    @Test fun spaeteMeldungInDerPauseAendertNichts() {
+        play("A", 1_000, 0); play("A", 9_000, 8_000, on = false); val at = list.single().at
+        play("A", 9_000, 7 * 3_600_000, on = false); assertEquals(at, list.single().at); assertEquals(t - 7 * 3_600_000, at)
+        play("A", 9_000, 1_000); assertEquals(t, list.single().at)
+    }
 }

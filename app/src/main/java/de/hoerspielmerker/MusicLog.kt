@@ -33,7 +33,8 @@ object MusicLog {
     fun observe(n: NowPlaying) {
         if (n.track.isBlank() || n.uri?.startsWith("spotify:episode:") == true) return // Podcasts merkt sich Spotify selbst
         val old = last; val now = clock()
-        if (!n.playing && old?.track != n.track) return
+        // Wer nicht spielt, zählt nur im Moment des Anhaltens; spätere Meldungen ändern nichts mehr.
+        if (!n.playing && (old?.playing != true || old.track != n.track)) return
         val fresh = old == null || now - lastAt > 30 * 60_000
         if (fresh) { source = null; draft = null; askedFor = null }
         val changed = fresh || old!!.track != n.track
@@ -50,11 +51,11 @@ object MusicLog {
     private suspend fun refresh() {
         val s = try { ask() } catch (e: CancellationException) { throw e } catch (e: Exception) { null } ?: return
         source = s
-        last?.let { save(it) }
+        last?.let { save(it, if (it.playing) clock() else lastAt) }
     }
 
-    private fun save(n: NowPlaying) {
-        val s = source; savedAt = clock()
+    private fun save(n: NowPlaying, at: Long = clock()) {
+        val s = source; savedAt = at
         val key = s?.key ?: ("album|" + n.album.ifBlank { n.track })
         // Während die Playlist noch unbekannt ist, je Sitzung nur einen vorläufigen Eintrag führen.
         val drop = draft?.takeIf { it != key }
@@ -67,9 +68,10 @@ object MusicLog {
         val n = ListenerService.instance?.current() ?: return
         if (Core.match(Store.data.value.series, n.album, n.artist, n.track) != null || n.track.isBlank() || n.uri?.startsWith("spotify:episode:") == true) return
         if (last == null && !n.playing) return
-        last = n; lastAt = clock()
+        if (n.playing || last?.track != n.track) lastAt = clock()
+        last = n
         if (askedFor != n.track) { askedAt = clock(); askedFor = n.track; withTimeoutOrNull(2_500) { refresh() } }
-        save(n)
+        save(n, if (n.playing) clock() else lastAt)
     }
 
     private suspend fun fetch(): Source? {

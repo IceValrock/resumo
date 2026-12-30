@@ -331,9 +331,9 @@ private fun Hero(e: Episode, data: Data, live: NowPlaying?, anything: Boolean, o
             LinearProgressIndicator({ (e.trackNo - 1 + part) / e.totalTracks }, Modifier.fillMaxWidth(), trackColor = Track, drawStopIndicator = {})
             Spacer(Modifier.height(8.dp))
         }
-        if (live == null) Row(Modifier.fillMaxWidth()) {
-            Text(where(e), color = Soft, fontSize = 14.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(ago(e.at), color = Soft, fontSize = 14.sp)
+        if (live == null) Column(Modifier.fillMaxWidth()) {
+            Text(where(e), color = Soft, fontSize = 14.sp)
+            Text("Zuletzt gehört: " + ago(e.at), color = Soft, fontSize = 14.sp)
         }
         Spacer(Modifier.height(if (live != null) 6.dp else 14.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

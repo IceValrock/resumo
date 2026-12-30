@@ -86,9 +86,11 @@ object Core {
         // Beim Blättern durch Kapitel nur die Ausgangsstelle aufheben, nicht jedes Zwischenkapitel.
         val leafing = step != 0 && !same && old.history.firstOrNull()?.let { now - it.at < 120_000 } == true
         val push = !leafing && n.playing && old.track.isNotBlank() && !old.done && (!natural || elapsed > NEW_SESSION)
+        // Pausiert meldet sich Spotify auch Stunden später noch. Gehört wurde nur so lange, wie die Stelle weitergerückt ist.
+        val at = if (n.playing) now else (old.at + (n.pos - old.pos).coerceAtLeast(0)).coerceAtMost(now)
         val ep = old.copy(
             artist = n.artist, track = n.track, uri = n.uri ?: old.uri.takeIf { same }, pos = n.pos,
-            dur = n.dur, at = now, trackNo = when {
+            dur = n.dur, at = at, trackNo = when {
                 same -> old.trackNo
                 step != 0 && old.trackNo > 0 && old.trackNo + step in 1..old.totalTracks -> old.trackNo + step
                 // Läuft es normal weiter, ist es einfach das nächste Kapitel. Das spart eine Anfrage bei Spotify.
@@ -100,7 +102,7 @@ object Core {
         // Beim Hören abgehakt: einfach weiterlaufen lassen macht die Folge nicht wieder auf, neu anfangen schon.
         val again = !same && (old.trackNo == old.totalTracks && old.trackNo > 0 || part(n.track) == 1)
         val done = finished(ep) || (old.done && (!n.playing || (natural && elapsed <= NEW_SESSION && !again)))
-        return d.put(if (done && !old.done) heard(ep, now) else ep.copy(done = done))
+        return d.put(if (done && !old.done) heard(ep, at) else ep.copy(done = done))
     }
 
     fun finished(e: Episode) = e.totalTracks > 0 && e.trackNo == e.totalTracks && e.dur > 0 && e.pos >= e.dur - 45_000

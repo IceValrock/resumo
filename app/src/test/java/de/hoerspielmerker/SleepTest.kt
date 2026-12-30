@@ -130,4 +130,12 @@ class SleepTest {
         assertTrue(kotlin.math.abs(x.first()) < 50 && kotlin.math.abs(x.last()) < 50); assertTrue(x.zipWithNext { a, b -> kotlin.math.abs(a - b) }.max() < 1_600)
         Chime.play()
     }
+
+    @Test fun spaetBemerkterStoppVerschiebtDieNachtNicht() {
+        Night.init(RuntimeEnvironment.getApplication()); val t0 = 1_700_000_000_000L; val e = Episode("ddf", "001/x", "x", "Teil 1", null, 0, 600_000, t0, trackNo = 1, totalTracks = 9)
+        fun n(pos: Long, on: Boolean) = NowPlaying("Teil 1", "x", "001/x", 600_000, null, pos, on)
+        Night.observe(n(0, true), e, t0); Night.observe(n(60_000, false), e, t0 + 7 * 60 * m)
+        val f = Night::class.java.getDeclaredField("samples").apply { isAccessible = true }
+        @Suppress("UNCHECKED_CAST") val l = (f.get(Night) as List<Sample>).last(); assertTrue(l.end); assertEquals(t0 + 60_000, l.at)
+    }
 }
