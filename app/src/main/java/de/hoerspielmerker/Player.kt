@@ -90,6 +90,7 @@ object Player {
     /** Musik dort weiter, wo sie unterbrochen wurde: dieselbe Playlist, dasselbe Lied, dieselbe Stelle. */
     fun music(m: Music) = run {
         own()
+        ListenerService.instance?.remember()
         MusicLog.starting(m)
         val svc = ListenerService.instance; val cur = svc?.current()
         if (cur != null && cur.track == m.track && cur.artist == m.artist) { svc.controller?.transportControls?.play(); svc.expect(true); return@run }

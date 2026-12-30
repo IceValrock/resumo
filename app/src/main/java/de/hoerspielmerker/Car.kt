@@ -257,14 +257,22 @@ class CarService : MediaBrowserService() {
         override fun onSeekTo(pos: Long) { if (live() != null) Player.seekTo(pos) }
         override fun onPlayFromMediaId(id: String, x: Bundle?) { CarTree.music(Store.data.value, id)?.let { begin(it) } ?: begin(CarTree.episode(Store.data.value, id)) }
         override fun onPlayFromSearch(q: String?, x: Bundle?) = begin(CarTree.find(Store.data.value, q ?: ""))
-        override fun onCustomAction(a: String, x: Bundle?) { if (live() != null) when (a) { "back" -> Player.seekBy(-15_000); "forward" -> Player.seekBy(30_000); "shuffle" -> tune?.let { entry(it) }?.let { shuffle(it, !it.shuffle) } } }
+        override fun onCustomAction(a: String, x: Bundle?) { if (a == "other") { if (waiting == null && !tuneWaits) other() } else if (live() != null) when (a) { "back" -> Player.seekBy(-15_000); "forward" -> Player.seekBy(30_000); "shuffle" -> tune?.let { entry(it) }?.let { shuffle(it, !it.shuffle) } } }
     }
 
     private fun publish(key: Any, m: MediaMetadata.Builder) { if (key != shown) { shown = key; meta = m.build(); session.setMetadata(meta) } }
 
+    /** Ein Tipp wechselt zur jeweils anderen Seite, genau dort, wo man war. */
+    private fun other() { if (tune != null) begin(CarTree.open(Store.data.value).firstOrNull()) else Store.data.value.music.firstOrNull()?.let { begin(it) } }
+
     private fun publish(st: Int, pos: Long, live: Boolean, music: Music? = null) {
         val b = PlaybackState.Builder().setState(st, pos, if (st == PlaybackState.STATE_PLAYING) 1f else 0f, SystemClock.elapsedRealtime()).setActions(if (live) ACTIONS or LIVE else ACTIONS)
         error?.let { b.setErrorMessage(it) }
+        // Zuerst, damit der Knopf im Auto sichtbar bleibt und nicht im Untermenü landet.
+        if (waiting == null && !tuneWaits) {
+            if (tune == null && Store.data.value.music.isNotEmpty()) b.addCustomAction("other", "Zur Musik wechseln", R.drawable.car_music)
+            if (tune != null && CarTree.open(Store.data.value).isNotEmpty()) b.addCustomAction("other", "Zum Hörspiel wechseln", R.drawable.ic_note)
+        }
         if (live && music != null) { if (music.known) b.addCustomAction("shuffle", if (music.shuffle) "Zufallswiedergabe ausschalten" else "Zufallswiedergabe einschalten", if (music.shuffle) R.drawable.ui_shuffle_on else R.drawable.ui_shuffle) }
         else if (live) { b.addCustomAction("back", "15 Sekunden zurück", R.drawable.car_back); b.addCustomAction("forward", "30 Sekunden vor", R.drawable.car_forward) }
         state = b.build(); session.setPlaybackState(state)

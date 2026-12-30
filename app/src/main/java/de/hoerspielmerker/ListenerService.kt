@@ -177,5 +177,8 @@ class ListenerService : NotificationListenerService() {
         }
     }
 
+    /** Die genaue Stelle festhalten, bevor etwas anderes startet. */
+    fun remember() = observe()
+
     fun pauseNow() { observe(); controller?.transportControls?.pause() }
 }

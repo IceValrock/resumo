@@ -124,7 +124,19 @@ class CarTest {
     @Test fun zufallsKnopfNurBeiMusik() {
         val x = ArrayList<Boolean>(); CarService.shuffle = { m, on -> x.add(on); MusicLog.setShuffle(m.key, on) }
         Store.update { it.copy(music = listOf(rock)) }; s.callback.onPlayFromMediaId(CarTree.children(Store.data.value, "music")!!.single().id, null); lied(true)
-        assertEquals("Zufallswiedergabe einschalten", state.customActions.single().name.toString()); s.callback.onCustomAction("shuffle", null); idle()
-        assertEquals("Zufallswiedergabe ausschalten", state.customActions.single().name.toString()); s.callback.onCustomAction("shuffle", null); assertEquals(listOf(true, false), x)
+        assertEquals("Zufallswiedergabe einschalten", state.customActions.last().name.toString()); s.callback.onCustomAction("shuffle", null); idle()
+        assertEquals("Zufallswiedergabe ausschalten", state.customActions.last().name.toString()); s.callback.onCustomAction("shuffle", null); assertEquals(listOf(true, false), x)
+    }
+
+    @Test fun einTippWechseltHinUndHer() {
+        fun knoepfe() = state.customActions.map { it.action }
+        assertFalse("ohne Musik kein Knopf", "other" in knoepfe()); Store.update { it.copy(music = listOf(rock)) }
+        Store.now.value = NowPlaying("Teil 3", "Die drei ???", e.album, 200_000, null, 66_000, true); idle(); assertEquals(listOf("other", "back", "forward"), knoepfe())
+        s.callback.onCustomAction("other", null); idle(); assertEquals(rock.key, tunes.single().key); assertEquals(PlaybackState.STATE_BUFFERING, state.state)
+        s.callback.onCustomAction("other", null); idle(); assertTrue("während des Wechsels gesperrt", got.isEmpty())
+        lied(true); assertEquals("Lied", title()); assertEquals(listOf("other", "shuffle"), knoepfe())
+        s.callback.onCustomAction("other", null); idle(); assertEquals(e.key, got.single().key); assertEquals("Fall 5", title())
+        // Musik läuft direkt aus Spotify: auch dann ist der Weg zum Hörspiel nur ein Tipp auf Play.
+        Store.now.value = NowPlaying("Teil 3", "Die drei ???", e.album, 200_000, null, 66_000, true); idle(); lied(true); assertEquals("Fall 5", title()); assertEquals(listOf("other"), knoepfe())
     }
 }
