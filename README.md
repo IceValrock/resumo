@@ -10,7 +10,7 @@ Viele Hörspiele liegen bei Spotify als normale Musikalben. Hörst du zwischendu
 
 Funktioniert am Handy und in Android Auto, zum Beispiel mit Die drei ???, John Sinclair, Sherlock Holmes und Professor van Dusen, sofern die Folgen bei Spotify als Album liegen.
 
-**Gut zu wissen:** Du brauchst Spotify Premium und richtest einmal einen kostenlosen Spotify-Zugang ein, [die Anleitung steht unten](#installieren). Resumo spielt nichts selbst ab und lädt nichts herunter, der Ton kommt immer aus der Spotify-App.
+**Gut zu wissen:** Du brauchst Spotify Premium. Außerdem verbindest du die App einmal mit Spotify, dafür legst du dort eine eigene Kennung (Client-ID) an. Das kostet nichts extra, [die Anleitung steht unten](#installieren). Resumo spielt nichts selbst ab und lädt nichts herunter, der Ton kommt immer aus der Spotify-App.
 
 *English: Android app that remembers your position in audio dramas on Spotify, so you can switch to music and back without losing your place. The app is in German only.*
 
