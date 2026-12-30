@@ -44,6 +44,9 @@ object MusicLog {
         Store.update { d -> d.copy(music = d.music.map { if (it.key == key) it.copy(shuffle = on) else it }) }
     }
 
+    /** Wir haben die Zufallswiedergabe wieder eingeschaltet; eine Antwort von vorher kann noch „aus“ sagen. */
+    fun shuffled() { source?.let { setShuffle(it.key, true) } }
+
     /** Ein Hörspiel läuft: Die Musik davor ist abgeschlossen. */
     fun leave() { if (last != null) { val a = askedAt; reset(); askedAt = a } }
 
