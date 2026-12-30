@@ -62,7 +62,7 @@ Gerne [hier melden](https://github.com/IceValrock/resumo/issues/new/choose). Ist
 
 ## Mit KI gebaut
 
-Den Code hat eine KI geschrieben. Die Ideen sind von mir, und ich benutze die App selbst jeden Tag.
+Den Code hat eine KI geschrieben. Die Ideen sind von mir, und ich benutze die App selbst.
 
 ## Datenschutz
 
