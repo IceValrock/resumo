@@ -36,7 +36,7 @@ data class Music(val key: String, val name: String, val cover: String?, val trac
     val kind get() = when { ":playlist:" in key -> "Playlist"; ":artist:" in key -> "Künstler"; ":collection" in key -> "Deine Songs"; else -> "Album" }
 }
 data class Guard(val key: String, val track: String?, val pos: Long, val until: Long)
-data class Data(val series: List<Series> = DEFAULT_SERIES, val episodes: Map<String, Episode> = emptyMap(), val rewindSec: Int = 10, val pending: List<String> = emptyList(), val notifyNew: Boolean = true, val fade: Boolean = true, val sleepAsk: Boolean = true, val lockScreen: Boolean = true, val music: List<Music> = emptyList(), val chime: Boolean = true)
+data class Data(val series: List<Series> = DEFAULT_SERIES, val episodes: Map<String, Episode> = emptyMap(), val rewindSec: Int = 10, val pending: List<String> = emptyList(), val notifyNew: Boolean = true, val fade: Boolean = true, val sleepAsk: Boolean = true, val lockScreen: Boolean = true, val music: List<Music> = emptyList(), val chime: Boolean = true, val autoNext: Boolean = true)
 
 val DEFAULT_SERIES = listOf(
     Series("ddf", "Die drei ???", listOf("die drei ???", "drei fragezeichen")),
@@ -120,9 +120,26 @@ object Core {
     fun freshOf(d: Data, s: Series): List<Episode> {
         val mine = d.episodes.values.filter { it.seriesId == s.id }
         val known = mine.map { it.key }.toSet()
-        val date = s.catalog.associate { it.name.lowercase() to it.date }
         return (mine.filter { it.fresh } + s.catalog.map { fromCatalog(s, it) }.filter { it.key !in known }.distinctBy { it.key })
-            .sortedWith(compareBy({ number(it.album) ?: Int.MAX_VALUE }, { if (number(it.album) == null) date[it.album.lowercase()].orEmpty().ifEmpty { "9999" } else "" }, { it.album.lowercase() }))
+            .sortedWith(order(s))
+    }
+
+    private fun order(s: Series): Comparator<Episode> {
+        val date = s.catalog.associate { it.name.lowercase() to it.date }
+        return compareBy({ number(it.album) ?: Int.MAX_VALUE }, { if (number(it.album) == null) date[it.album.lowercase()].orEmpty().ifEmpty { "9999" } else "" }, { it.album.lowercase() })
+    }
+
+    /** Die nächste ungehörte Folge hinter dieser, in derselben Reihe. Eine angefangene zählt mit. */
+    fun nextAfter(d: Data, key: String): Episode? {
+        val s = d.series.firstOrNull { it.id == key.substringBefore("|") } ?: return null
+        val uri = s.catalog.associate { it.name.lowercase() to it.uri }
+        val mine = d.episodes.values.filter { it.seriesId == s.id }; val known = mine.map { it.key }.toSet()
+        val g = groupsOf(d, s)
+        val all = (mine + s.catalog.map { fromCatalog(s, it) }.filter { it.key !in known }.distinctBy { it.key }).filter { g[it.album.lowercase()] == g[key.substringAfter("|")] }.sortedWith(order(s))
+        val at = all.indexOfFirst { it.key == key }; if (at < 0) return null
+        val no = number(all[at].album)
+        // Dieselbe Nummer noch einmal ist nur eine andere Ausgabe derselben Folge.
+        return all.drop(at + 1).filter { no == null || number(it.album) != no }.map { it.copy(albumUri = it.albumUri ?: uri[it.album.lowercase()]) }.firstOrNull { !it.done && it.albumUri != null }
     }
 
     fun markHeard(d: Data, list: List<Episode>, now: Long) = d.copy(episodes = d.episodes + list.associate { it.key to heard(d.episodes[it.key] ?: it, now) })
@@ -255,7 +272,7 @@ object Core {
 
     // ---- Speicherformat ----
     fun toJson(d: Data): String = JSONObject().apply {
-        put("version", 1); put("rewind", d.rewindSec); put("pending", JSONArray(d.pending)); put("notifyNew", d.notifyNew); put("fade", d.fade); put("sleepAsk", d.sleepAsk); put("lockScreen", d.lockScreen); put("chime", d.chime)
+        put("version", 1); put("rewind", d.rewindSec); put("pending", JSONArray(d.pending)); put("notifyNew", d.notifyNew); put("fade", d.fade); put("sleepAsk", d.sleepAsk); put("lockScreen", d.lockScreen); put("chime", d.chime); put("autoNext", d.autoNext)
         put("music", JSONArray(d.music.map { JSONObject().put("key", it.key).put("name", it.name).putOpt("cover", it.cover).put("track", it.track).put("artist", it.artist).putOpt("uri", it.uri).put("pos", it.pos).put("at", it.at).put("shuffle", it.shuffle) }))
         put("series", JSONArray(d.series.map { s ->
             JSONObject().put("id", s.id).put("name", s.name).put("keywords", JSONArray(s.keywords)).putOpt("artistId", s.artistId).putOpt("resume", s.resume).putOpt("hint", s.hint).putOpt("group", s.group)
@@ -280,7 +297,7 @@ object Core {
             Series(s.getString("id"), s.getString("name"), s.getJSONArray("keywords").let { a -> List(a.length()) { a.getString(it) } }, s.str("artistId"),
                 s.getJSONArray("catalog").objects().map { CatalogItem(it.getString("uri"), it.getString("name"), it.str("cover"), it.getString("date")) }, s.str("resume"), s.str("hint"), s.str("group"))
         }, eps.associateBy { it.key }, o.optInt("rewind", 10), o.optJSONArray("pending")?.let { a -> List(a.length()) { a.getString(it) } } ?: emptyList(), o.optBoolean("notifyNew", true), o.optBoolean("fade", true), o.optBoolean("sleepAsk", true), o.optBoolean("lockScreen", true),
-            o.optJSONArray("music")?.objects()?.map { Music(it.getString("key"), it.getString("name"), it.str("cover"), it.getString("track"), it.getString("artist"), it.str("uri"), it.getLong("pos"), it.getLong("at"), it.optBoolean("shuffle")) } ?: emptyList(), o.optBoolean("chime", true))
+            o.optJSONArray("music")?.objects()?.map { Music(it.getString("key"), it.getString("name"), it.str("cover"), it.getString("track"), it.getString("artist"), it.str("uri"), it.getLong("pos"), it.getLong("at"), it.optBoolean("shuffle")) } ?: emptyList(), o.optBoolean("chime", true), o.optBoolean("autoNext", true))
     }
 }
 

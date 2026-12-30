@@ -68,6 +68,7 @@ object Night {
     private var samples = listOf<Sample>()
     private var alive = listOf<Long>()
     private var handled = 0L
+    val lastAwake get() = alive.lastOrNull() ?: 0L
     private lateinit var file: AtomicFile
     private val io = Executors.newSingleThreadExecutor()
 

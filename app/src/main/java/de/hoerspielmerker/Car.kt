@@ -131,6 +131,7 @@ object CarTree {
 /** Zeigt die Hörspiele in Android Auto und reicht die Bedienung an Spotify weiter. Ton macht nur Spotify. */
 class CarService : MediaBrowserService() {
     companion object {
+        @Volatile var running = false; private set
         /** Austauschbar für Tests. */
         var start: (Episode) -> Unit = { e -> Player.inCar { if (e.fresh || e.done) Player.startFresh(if (e.done) Core.reset(e) else e) else Player.resume(e) } }
         var startMusic: (Music) -> Unit = { m -> Player.inCar { Player.music(m) } }
@@ -156,7 +157,7 @@ class CarService : MediaBrowserService() {
     private var shown: Any? = null
 
     override fun onCreate() {
-        super.onCreate()
+        super.onCreate(); running = true
         session = MediaSession(this, "Resumo")
         session.setCallback(callback)
         session.setSessionActivity(PendingIntent.getActivity(this, 12, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
@@ -180,7 +181,7 @@ class CarService : MediaBrowserService() {
         }
     }
 
-    override fun onDestroy() { scope.cancel(); session.release(); super.onDestroy() }
+    override fun onDestroy() { running = false; scope.cancel(); session.release(); super.onDestroy() }
 
     override fun onGetRoot(client: String, uid: Int, hints: Bundle?): BrowserRoot? {
         if (client !in CLIENTS) return null

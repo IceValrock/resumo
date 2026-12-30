@@ -37,7 +37,7 @@ object Player {
     /** Über die eigenen Knöpfe übersprungene Kapitel, bis das neue Kapitel beobachtet wurde. */
     var step = 0
 
-    private fun own() { SleepTimer.own(); Night.awake() }
+    private fun own(auto: Boolean = false) { SleepTimer.own(); if (!auto) Night.awake() }
 
     fun seekTo(pos: Long) { own(); ListenerService.instance?.controller?.transportControls?.seekTo(pos.coerceAtLeast(0)) }
 
@@ -46,7 +46,7 @@ object Player {
         if (n.dur > 0 && n.pos + ms >= n.dur) next() else seekTo(n.pos + ms)
     }
 
-    fun next() { own(); ListenerService.instance?.controller?.transportControls?.let { step++; it.skipToNext() } }
+    fun next() { own(); if (ListenerService.instance?.current()?.let { AutoNext.skip(it) } == true) return; ListenerService.instance?.controller?.transportControls?.let { step++; it.skipToNext() } }
 
     /** Wie überall üblich: erst an den Kapitelanfang, gleich noch einmal getippt zum vorigen Kapitel. */
     fun previous() {
@@ -55,8 +55,8 @@ object Player {
     }
 
     /** Weiterhören an der gemerkten oder einer früheren Stelle. */
-    fun resume(e: Episode, spot: Spot? = null) = run {
-        own()
+    fun resume(e: Episode, spot: Spot? = null, auto: Boolean = false) = run {
+        own(auto)
         val track = spot?.track ?: e.track
         val uri = if (spot != null) spot.uri else e.uri
         val from = spot?.pos ?: e.pos
@@ -73,7 +73,7 @@ object Player {
             return@run
         }
         Store.updateEpisode(e.key) { it.copy(done = false) }
-        MusicLog.capture()
+        if (!AutoNext.busy) MusicLog.capture()
         val guard = Guard(e.key, track, pos, System.currentTimeMillis() + 60_000)
         Store.guard = guard
         try {
@@ -121,12 +121,12 @@ object Player {
     }
 
     /** Folge von vorn. */
-    fun startFresh(e: Episode) = run {
-        own()
-        MusicLog.capture()
+    fun startFresh(e: Episode, auto: Boolean = false) = run {
+        own(auto)
+        if (!AutoNext.busy) MusicLog.capture()
         try {
             if (Spotify.connected && e.albumUri != null) { play(e.albumUri, null, 0); return@run }
-        } catch (x: ApiError) { if (x.code != 429) throw x }
+        } catch (x: ApiError) { if (x.code != 429 && !auto) throw x }
         if (quiet) { direct(e.albumUri, null, 0); return@run }
         openSpotify(e.albumUri ?: ("spotify:search:" + Uri.encode(e.album))); Store.message.value = "Tippe in Spotify auf Play, ab dann merke ich mit."
     }

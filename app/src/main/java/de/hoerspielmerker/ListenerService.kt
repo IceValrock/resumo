@@ -39,7 +39,10 @@ class ListenerService : NotificationListenerService() {
             show(); soon()
             when (s?.state) {
                 PlaybackState.STATE_PLAYING -> SleepTimer.onState(true, false, current()?.track)
-                PlaybackState.STATE_PAUSED, PlaybackState.STATE_STOPPED -> SleepTimer.onState(false, atEdge(s), current()?.track)
+                PlaybackState.STATE_PAUSED, PlaybackState.STATE_STOPPED -> {
+                    if (atEdge(s)) AutoNext.stayAwake(5_000)
+                    SleepTimer.onState(false, atEdge(s), current()?.track)
+                }
             }
         }
         override fun onSessionDestroyed() { controller = null; Store.now.value = null }
@@ -143,16 +146,18 @@ class ListenerService : NotificationListenerService() {
     private fun observe() {
         val n = current()
         publish(n)
-        if (n == null) return
+        if (n == null) { AutoNext.observe(null, null); return }
         val series = Core.match(Store.data.value.series, n.album, n.artist, n.track)
         val key = series?.let { it.id + "|" + n.album.lowercase() }
+        // Vor dem Timer: Ist der schon abgelaufen, weiß niemand mehr, dass am Folgenende Schluss sein soll.
+        AutoNext.observe(n, key)
         if (n.playing) SleepTimer.onPlaying(key)
         val before = key?.let { Store.data.value.episodes[it]?.track }
         Store.update { Core.record(it, n, System.currentTimeMillis(), Store.guard, Player.step) }
         if (before != n.track) Player.step = 0
         val ep = key?.let { Store.data.value.episodes[it] }
         Night.observe(n, ep)
-        if (series == null) MusicLog.observe(n) else if (n.playing) MusicLog.leave()
+        if (series == null) { if (!AutoNext.busy) MusicLog.observe(n) } else if (n.playing) MusicLog.leave()
         if (ep == null) return
         saveCover(ep)
         val id = ep.key + ep.track

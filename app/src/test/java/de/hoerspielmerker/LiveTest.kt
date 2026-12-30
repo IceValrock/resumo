@@ -44,7 +44,7 @@ class LiveTest {
         title("Teil 3"); state(PlaybackState.STATE_PLAYING, 60_000); idle(2_000)
         assertEquals("Teil 3", Store.data.value.episodes.values.single().track)
     }
-    @After fun stop() { ListenerService.instance = null; Store.now.value = null }
+    @After fun stop() { ListenerService.instance = null; Store.now.value = null; AutoNext.reset(); AutoNext.clock = { System.currentTimeMillis() } }
 
     @Test fun pauseUndPlaySofort() {
         assertTrue(now!!.playing)
@@ -71,5 +71,15 @@ class LiveTest {
     }
     @Test fun ohneBestaetigungGiltWiederDasEchte() {
         s.expect(false); idle(2_000); assertFalse(now!!.playing); idle(1_000); assertTrue(now!!.playing)
+    }
+
+    @Test fun nachDemLetztenKapitelStartetDieNaechsteFolge() {
+        val got = ArrayList<Episode>(); AutoNext.reset(); AutoNext.start = { got.add(it) }; AutoNext.hour = { 12 }; AutoNext.clock = { SystemClock.elapsedRealtime() }
+        val key = Store.data.value.episodes.keys.single(); val id = key.substringBefore("|")
+        Store.update { d -> d.copy(series = d.series.map { if (it.id == id) it.copy(catalog = listOf(CatalogItem("spotify:album:5", "005/und der Test", null, ""), CatalogItem("spotify:album:6", "006/und das Danach", null, ""))) else it }) }
+        Store.updateEpisode(key) { it.copy(trackNo = 3, totalTracks = 3) }
+        state(PlaybackState.STATE_PLAYING, 170_000); idle(9_000)
+        state(PlaybackState.STATE_PAUSED, 179_900); idle(1_300)
+        assertEquals("006/und das Danach", got.single().album)
     }
 }

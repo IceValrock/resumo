@@ -25,6 +25,7 @@ Serien, Titel und Cover auf den Bildern sind erfunden.
 - **Eingeschlafen?** Morgens schlägt die App die Stelle vor, an der du zuletzt sicher wach warst.
 - **Musik:** die letzten 20 Playlists und Alben, mit Lied, Stelle und Zufallswiedergabe zum Weiterhören.
 - **Sperrbildschirm:** Folge, Restzeit und Knöpfe.
+- **Nächste Folge:** Ist eine Folge zu Ende, startet auf Wunsch die nächste ungehörte derselben Reihe.
 - **Android Auto:** Hörspiele und Musik auswählen, mit einem Tipp dazwischen wechseln, spulen und Kapitel springen. Das ist neu und noch wenig erprobt.
 
 ## Was du brauchst

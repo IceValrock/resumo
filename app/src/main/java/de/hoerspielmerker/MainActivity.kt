@@ -922,6 +922,10 @@ private fun Options(data: Data, ctx: android.content.Context, notes: Boolean, se
             }
         }
         Panel {
+            Text("Am Ende einer Folge", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            Toggle("Nächste Folge starten", "Danach läuft von selbst die nächste ungehörte Folge der Reihe. Beim Timer „Ende der Folge“ ist trotzdem Schluss.", data.autoNext) { on -> Store.update { it.copy(autoNext = on) } }
+        }
+        Panel {
             Text("Android Auto", fontWeight = FontWeight.Bold, fontSize = 18.sp)
             Text("Einmal einrichten, weil die App nicht aus dem Play Store kommt:\n\n1. Handy-Einstellungen öffnen und nach „Android Auto“ suchen.\n2. Ganz unten zehnmal auf die Version tippen und bestätigen.\n3. Oben rechts auf ⋮, dann Entwicklereinstellungen.\n4. „Unbekannte Quellen“ einschalten.\n5. Handy neu mit dem Auto verbinden. Fehlt die App, schau in Android Auto unter „Launcher anpassen“.", color = Soft, fontSize = 14.sp, lineHeight = 20.sp)
         }
