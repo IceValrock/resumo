@@ -43,7 +43,7 @@ Läuft ab Android 8. Nach dem Installieren zeigt die App auf der Startseite imme
 
 ### Updates
 
-Am einfachsten mit [Obtainium](https://github.com/ImranR98/Obtainium): dort `https://github.com/IceValrock/resumo` hinzufügen, dann meldet es neue Versionen. Sonst einfach die neue APK über die alte installieren, die Hörstände bleiben.
+Am einfachsten mit Obtainium. Das gibt es nicht im Play Store, aber bei [F-Droid](https://f-droid.org/packages/dev.imranr.obtainium.fdroid/) oder direkt auf [GitHub](https://github.com/ImranR98/Obtainium/releases). In Obtainium dann `https://github.com/IceValrock/resumo` hinzufügen, und es meldet neue Versionen. Sonst einfach die neue APK über die alte installieren, die Hörstände bleiben.
 
 ### Android Auto
 
