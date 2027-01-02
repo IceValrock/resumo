@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationManagerCompat
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
@@ -137,6 +138,8 @@ fun AppUi(start: String = "home") {
     // Bei ausgeschaltetem Bildschirm steht delay still. Abgelaufenes deshalb beim Zurückkommen wegräumen.
     LifecycleResumeEffect(Unit) { if (notice?.let { it.until <= SystemClock.elapsedRealtime() } == true) notice = null; onPauseOrDispose { } }
     val ctx = LocalContext.current
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    LaunchedEffect(owner) { owner.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) { while (true) { ListenerService.sync(ctx); delay(2_000) } } }
     var wash by remember { mutableStateOf(Bg) }
     LaunchedEffect(washCover.value) { val c = washCover.value; wash = if (c == null) Bg else Color(Tint.load(ctx, c.ifEmpty { null })) }
     val tint by androidx.compose.animation.animateColorAsState(wash, androidx.compose.animation.core.tween(600), label = "Farbe")
@@ -195,7 +198,8 @@ private fun Home(data: Data, go: (String) -> Unit) {
     val matched = now?.let { n -> Core.match(data.series, n.album, n.artist, n.track) }
     val liveKey = matched?.let { it.id + "|" + now!!.album.lowercase() }
     val open = data.episodes.values.filter { !it.done && !it.fresh }.sortedByDescending { it.at }
-    val hero = open.firstOrNull { it.key == liveKey } ?: open.firstOrNull()
+    // Was läuft, steht oben, auch wenn die Folge schon als gehört abgehakt ist.
+    val hero = open.firstOrNull { it.key == liveKey } ?: data.episodes[liveKey]?.takeIf { now?.playing == true && !it.fresh } ?: open.firstOrNull()
     val released = remember(data) { Core.recentOf(data, java.time.LocalDate.now()).take(12) }
     val others = open.filter { it.key != hero?.key }.take(12)
 

@@ -13,8 +13,8 @@ android {
         minSdk = 26
         // Ab 31 erzwingt Android einen Rahmen um eigene Benachrichtigungen; mit 30 füllt unsere die ganze Karte.
         targetSdk = 30
-        versionCode = 30
-        versionName = "1.29"
+        versionCode = 31
+        versionName = "1.30"
     }
     signingConfigs {
         if (signingFile.exists()) create("release") {

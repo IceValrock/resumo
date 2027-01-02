@@ -23,7 +23,40 @@ const val SPOTIFY = "com.spotify.music"
 
 /** Liest mit, was Spotify gerade spielt. Benachrichtigungen selbst werden nicht ausgewertet. */
 class ListenerService : NotificationListenerService() {
-    companion object { @Volatile var instance: ListenerService? = null }
+    companion object {
+        @Volatile var instance: ListenerService? = null
+        private var askedAt = 0L; private var missing = 0
+
+        /** Solange die App offen ist: nachsehen, was wirklich läuft, falls eine Meldung von Android ausgeblieben ist. */
+        fun sync(c: Context) {
+            instance?.let { missing = 0; it.rescan(); return }
+            val now = SystemClock.elapsedRealtime()
+            if (!hasAccess(c) || askedAt > 0 && now - askedAt < 5_000) return
+            askedAt = now; missing++
+            val me = ComponentName(c, ListenerService::class.java)
+            runCatching { requestRebind(me) }
+            // Manche Handys verbinden einen beendeten Dienst erst wieder, wenn er einmal aus- und eingeschaltet wurde.
+            if (missing == 3) runCatching {
+                val pm = c.packageManager
+                pm.setComponentEnabledSetting(me, android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED, android.content.pm.PackageManager.DONT_KILL_APP)
+                pm.setComponentEnabledSetting(me, android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED, android.content.pm.PackageManager.DONT_KILL_APP)
+            }
+        }
+    }
+
+    private fun rescan() {
+        val list = try { manager?.getActiveSessions(ComponentName(this, ListenerService::class.java)) } catch (e: SecurityException) { null } ?: return
+        val before = controller?.sessionToken; val c = pick(list)
+        if (c?.sessionToken != before) attach(list)
+        else { val old = Store.now.value; show(); if (old?.track != Store.now.value?.track || old?.playing != Store.now.value?.playing) soon() }
+    }
+
+    /** Spotify kann mehrere Sitzungen haben. Es zählt die, in der etwas läuft, sonst bleibt es bei der bisherigen. */
+    private fun pick(list: List<MediaController>?): MediaController? {
+        val l = list.orEmpty().filter { it.packageName == SPOTIFY }; val cur = controller?.sessionToken
+        val on = l.filter { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+        return on.firstOrNull { it.sessionToken == cur } ?: on.firstOrNull() ?: l.firstOrNull { it.sessionToken == cur } ?: l.firstOrNull { it.metadata != null } ?: l.firstOrNull()
+    }
 
     private val handler = Handler(Looper.getMainLooper())
     private var manager: MediaSessionManager? = null
@@ -115,7 +148,7 @@ class ListenerService : NotificationListenerService() {
     }
 
     private fun attach(list: List<MediaController>?) {
-        val c = list?.firstOrNull { it.packageName == SPOTIFY }
+        val c = pick(list)
         if (c?.sessionToken != controller?.sessionToken) {
             controller?.unregisterCallback(callback)
             controller = c

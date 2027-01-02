@@ -346,6 +346,8 @@ rule.onNodeWithText("Gehört 1").performClick(); shot("heard")
 
     @Test @Config(sdk = [35], qualifiers = "w384dp-h832dp-xhdpi", fontScale = 1.15f) fun ersteSchritte() {
         step1 = false; step2 = false; step3 = false
+        // Das Speichern aus der Vorbereitung läuft im Hintergrund noch nach.
+        Thread.sleep(500); File(rule.activity.filesDir, "data.json").delete()
         Store.init(rule.activity); assertTrue("frisch installiert ist leer", Store.data.value.series.isEmpty())
         Store.now.value = NowPlaying("Lied", "Band", "Platte", 200_000, null, 5_000, true)
         val seen = ArrayList<String>(); Player.search = { seen.add(it); listOf(Candidate("a1", "Die drei ???", null, "Folge 1")) }
@@ -361,5 +363,14 @@ rule.onNodeWithText("Gehört 1").performClick(); shot("heard")
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }; rule.waitForIdle(); rule.onNodeWithText("Such dir eine Folge aus").assertExists(); shot("start5")
         val id = Store.data.value.series.single().id; val e = Episode(id, "Folge 1", "x", "Teil 1", null, 5, 9, 9)
         Store.update { it.copy(episodes = mapOf(e.key to e)) }; rule.waitForIdle(); rule.onNodeWithText("Such dir eine Folge aus").assertDoesNotExist()
+    }
+
+    @Test fun laufendeFolgeStehtObenAuchWennAbgehakt() {
+        val a = Episode("ddf", "Folge 1: Alt", "x", "Teil 3", null, 5_000, 200_000, 1, done = true); val b = Episode("ddf", "Folge 2: Offen", "x", "Teil 1", null, 5_000, 200_000, 9)
+        Store.update { it.copy(episodes = listOf(a, b).associateBy { e -> e.key }) }
+        Store.now.value = NowPlaying("Teil 3", "Die drei ???", "Folge 1: Alt", 200_000, null, 5_000, true)
+        rule.setContent { AppUi() }; rule.waitForIdle()
+        rule.onNodeWithContentDescription("Pause").assertExists(); rule.onNodeWithText("Weiterhören").assertDoesNotExist()
+        rule.runOnUiThread { Store.now.value = null }; rule.waitForIdle(); rule.onNodeWithText("Weiterhören").assertExists()
     }
 }

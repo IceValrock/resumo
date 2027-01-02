@@ -83,4 +83,22 @@ class LiveTest {
         state(PlaybackState.STATE_PAUSED, 179_900); idle(1_300)
         assertEquals("006/und das Danach", got.single().album)
     }
+
+    private fun sessionWith(t: String, st: Int): MediaController {
+        val app = RuntimeEnvironment.getApplication(); val x = MediaSession(app, "y").controller; shadowOf(x).setPackageName(SPOTIFY)
+        shadowOf(x).setMetadata(MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, t).putString(MediaMetadata.METADATA_KEY_ALBUM, "005/und der Test").putString(MediaMetadata.METADATA_KEY_ARTIST, "Die drei ???").putLong(MediaMetadata.METADATA_KEY_DURATION, 180_000).build())
+        shadowOf(x).setPlaybackState(PlaybackState.Builder().setState(st, 5_000, 1f, SystemClock.elapsedRealtime()).build()); return x
+    }
+    @Test fun verpassteMeldungWirdBeimOeffnenNachgeholt() {
+        state(PlaybackState.STATE_PAUSED, 65_000); assertFalse(now!!.playing)
+        // Spotify läuft wieder, aber Android hat uns nichts gesagt.
+        shadowOf(c).setPlaybackState(PlaybackState.Builder().setState(PlaybackState.STATE_PLAYING, 65_000, 1f, SystemClock.elapsedRealtime()).build()); assertFalse(now!!.playing)
+        ListenerService.sync(RuntimeEnvironment.getApplication()); assertTrue(now!!.playing)
+        Store.now.value = null; ListenerService.sync(RuntimeEnvironment.getApplication()); assertTrue(now!!.playing)
+    }
+    @Test fun laufendeSitzungHatVorrang() {
+        val app = RuntimeEnvironment.getApplication(); val m = shadowOf(app.getSystemService(MediaSessionManager::class.java))
+        state(PlaybackState.STATE_PAUSED, 65_000); m.addController(sessionWith("Teil 7", PlaybackState.STATE_PLAYING)); idle()
+        ListenerService.sync(app); idle(); assertEquals("Teil 7", now!!.track); assertTrue(now!!.playing)
+    }
 }
